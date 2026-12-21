@@ -3,7 +3,6 @@ import { Check, ImageOff, Search } from 'lucide-react'
 import { searchCovers, type CoverCandidate } from '../lib/coverSearch'
 import { Badge, BookCover, Button, cx } from './ui'
 
-const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_BOOKS_KEY as string | undefined
 
 /**
  * Campo de capa do livro: mostra a capa atual, permite colar uma URL ou buscar
@@ -19,7 +18,7 @@ export function CoverPicker({ title, author, value, onChange }: { title: string;
     setBusy(true)
     setError('')
     try {
-      setResults((await searchCovers(title, author, { googleKey: GOOGLE_KEY })).slice(0, 12))
+      setResults((await searchCovers(title, author)).slice(0, 12))
     } catch {
       setError('Não foi possível buscar agora. Verifique a internet e tente de novo.')
     } finally {

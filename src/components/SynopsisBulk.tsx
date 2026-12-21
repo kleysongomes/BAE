@@ -6,7 +6,6 @@ import { useLibrary } from '../lib/library'
 import type { Title } from '../lib/types'
 import { Alert, Button, Card } from './ui'
 
-const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_BOOKS_KEY as string | undefined
 const PAUSE_MS = 700 // devagar para não estourar o limite por minuto do Google
 
 /**
@@ -41,7 +40,7 @@ export function SynopsisBulk() {
       for (const group of work) {
         if (stop.current) break
         const first = group[0]
-        const r = await searchSynopsis(first.title, first.author, { googleKey: GOOGLE_KEY })
+        const r = await searchSynopsis(first.title, first.author)
         await Promise.all(group.map((t) => setFoundSynopsis(t.id, r?.text ?? null)))
         if (r) found += group.length
         done++

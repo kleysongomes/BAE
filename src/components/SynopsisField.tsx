@@ -3,7 +3,6 @@ import { Sparkles } from 'lucide-react'
 import { googleErrorMessage, searchSynopsis } from '../lib/coverSearch'
 import { Button, Field } from './ui'
 
-const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_BOOKS_KEY as string | undefined
 
 /** Campo de sinopse com "Buscar no Google" (só aceita resultado que confere título e autor). */
 export function SynopsisField({ title, author, value, onChange }: { title: string; author: string; value: string; onChange: (text: string) => void }) {
@@ -15,7 +14,7 @@ export function SynopsisField({ title, author, value, onChange }: { title: strin
     setBusy(true)
     setNote(null)
     try {
-      const r = await searchSynopsis(title, author, { googleKey: GOOGLE_KEY })
+      const r = await searchSynopsis(title, author)
       if (!r) return setNote({ tone: 'warn', text: `Não achamos sinopse em português para “${title}” no Google. Escreva uma, se quiser.` })
       onChange(r.text)
       setNote({ tone: 'ok', text: `Sinopse de “${r.title}”${r.authors.length ? ` (${r.authors.join(', ')})` : ''}, do Google Books. Revise antes de salvar.` })

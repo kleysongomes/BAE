@@ -1,7 +1,7 @@
 /**
  * Busca de capas de livros em fontes públicas:
  *  - Open Library (sem chave)
- *  - Google Books (opcional: precisa de chave de API gratuita do Google Cloud)
+ *  - Google Books (pela função /api/google-books; chave GOOGLE_BOOKS_KEY só no servidor)
  *
  * Usado pelos botões "Buscar capa" e "Buscar sinopse no Google" do cadastro do livro
  * e pela busca de sinopses em lote (Configurações). Só aceita automaticamente quando título E autor batem:
@@ -89,8 +89,12 @@ export function matchScore(title: string, author: string, candTitle: string, can
 }
 
 interface Opts {
-  googleKey?: string
   signal?: AbortSignal
+}
+
+/** Google Books via função do servidor (/api/google-books): a chave nunca vai para o navegador. */
+async function googleVolumes(params: URLSearchParams, signal?: AbortSignal): Promise<unknown> {
+  return getJson(`/api/google-books?${params}`, signal)
 }
 
 async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
@@ -138,11 +142,10 @@ interface GBItem {
 }
 
 async function googleBooks(title: string, author: string, opts: Opts): Promise<CoverCandidate[]> {
-  if (!opts.googleKey) return []
   const t = unInvert(title)
   const q = `intitle:${t}${author ? ` inauthor:${author}` : ''}`
-  const params = new URLSearchParams({ q, maxResults: '15', printType: 'books', key: opts.googleKey })
-  const data = (await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`, opts.signal)) as { items?: GBItem[] }
+  const params = new URLSearchParams({ q, maxResults: '15', printType: 'books' })
+  const data = (await googleVolumes(params, opts.signal)) as { items?: GBItem[] }
   return (data.items ?? [])
     .map((i) => i.volumeInfo)
     .filter((v): v is NonNullable<GBItem['volumeInfo']> => !!v?.title && !!(v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail))
@@ -208,9 +211,19 @@ export function cleanSynopsis(raw: string): string {
     .slice(0, 2500)
 }
 
+/** O idioma informado pelo Google às vezes está errado (livro em português marcado "en"): olha o texto. */
+export function looksPortuguese(text: string): boolean {
+  const w = ` ${text.toLowerCase().replace(/[^a-zà-ú]+/g, ' ')} `
+  const count = (list: string[]) => list.reduce((n, x) => n + (w.split(` ${x} `).length - 1), 0)
+  const pt = count(['de', 'que', 'não', 'uma', 'com', 'para', 'os', 'das', 'dos', 'como', 'mais', 'sua', 'seu', 'você', 'é', 'ao', 'pela', 'pelo'])
+  const en = count(['the', 'and', 'of', 'to', 'is', 'that', 'with', 'for', 'this', 'you', 'his', 'her', 'are', 'was'])
+  const es = count(['el', 'los', 'las', 'del', 'por', 'una', 'sus', 'pero', 'también', 'está'])
+  return pt >= 3 && pt > en * 1.5 && pt > es
+}
+
 /**
  * Sinopse do livro no Google Books, só de um resultado que confere (título e autor, mesmas regras
- * das capas) e em português. Funciona sem chave (cota menor); com chave, usa a cota do projeto.
+ * das capas) e em português. Consulta pelo servidor (/api/google-books), com a chave do projeto.
  * Erro 429 (cota esgotada) é repassado para quem chamou parar a busca em lote.
  */
 export async function searchSynopsis(title: string, author: string, opts: Opts = {}): Promise<SynopsisResult | null> {
@@ -218,11 +231,10 @@ export async function searchSynopsis(title: string, author: string, opts: Opts =
   const run = async (withAuthor: boolean) => {
     const q = `intitle:${t}${withAuthor && author ? ` inauthor:${author}` : ''}`
     const params = new URLSearchParams({ q, maxResults: '20', printType: 'books', langRestrict: 'pt' })
-    if (opts.googleKey) params.set('key', opts.googleKey)
-    const data = (await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`, opts.signal)) as { items?: GBDescItem[] }
+    const data = (await googleVolumes(params, opts.signal)) as { items?: GBDescItem[] }
     return (data.items ?? [])
       .map((i) => i.volumeInfo)
-      .filter((v): v is NonNullable<GBDescItem['volumeInfo']> => !!v?.title && !!v.description && /^pt/i.test(v.language ?? ''))
+      .filter((v): v is NonNullable<GBDescItem['volumeInfo']> => !!v?.title && !!v.description && looksPortuguese(cleanSynopsis(v.description)))
       .map((v) => ({ v, score: matchScore(title, author, v.title!, v.authors ?? [], v.publisher ? [v.publisher] : []) }))
       .filter((c): c is { v: typeof c.v; score: number } => c.score !== null)
   }
@@ -239,7 +251,8 @@ export async function searchSynopsis(title: string, author: string, opts: Opts =
 /** Mensagem amigável para os erros do Google Books. */
 export function googleErrorMessage(e: unknown): string {
   const status = (e as { status?: number })?.status
+  if (status === 503) return 'A chave do Google Books não está configurada no servidor (variável GOOGLE_BOOKS_KEY na Vercel).'
   if (status === 429) return 'A cota gratuita do Google para hoje acabou. Tente de novo amanhã.'
-  if (status === 403) return 'O Google recusou a chave da Books API. Confira a chave nas configurações do Google Cloud.'
+  if (status === 403) return 'O Google recusou a chave (403). Confira as restrições da chave no Google Cloud: o site precisa estar liberado e a Books API marcada.'
   return 'Não foi possível buscar agora. Verifique a internet e tente de novo.'
 }
