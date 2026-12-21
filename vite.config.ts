@@ -24,7 +24,7 @@ function localApi(useEmulators: boolean): Plugin {
             headers: req.headers as Record<string, string>,
             body: req.method === 'POST' ? Buffer.concat(chunks) : undefined,
           })
-          const mod = (await server.ssrLoadModule('/api/definir-senha.ts')) as { POST: (r: Request) => Promise<Response> }
+          const mod = (await server.ssrLoadModule('/api/definir-senha.js')) as { POST: (r: Request) => Promise<Response> }
           const response = req.method === 'POST' ? await mod.POST(request) : new Response(null, { status: 405 })
           res.statusCode = response.status
           res.setHeader('Content-Type', 'application/json')

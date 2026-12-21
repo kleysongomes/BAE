@@ -1,4 +1,4 @@
-import { cert, getApps, initializeApp, type App } from 'firebase-admin/app'
+import { cert, getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 
@@ -11,7 +11,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore'
  * Bibliotecário: só contas de leitor. Administrador: qualquer conta.
  */
 
-function adminApp(): App {
+function adminApp() {
   const existing = getApps()[0]
   if (existing) return existing
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST) return initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'demo-bae' })
@@ -21,18 +21,18 @@ function adminApp(): App {
 }
 
 class HttpError extends Error {
-  status: number
-  constructor(status: number, message: string) {
+  constructor(status, message) {
     super(message)
     this.status = status
   }
 }
 
-async function setPassword(authorization: string | null, body: unknown): Promise<{ status: number; json: unknown }> {
+/** @returns {Promise<{ status: number, json: unknown }>} */
+async function setPassword(authorization, body) {
   try {
     const token = authorization?.match(/^Bearer (.+)$/)?.[1]
     if (!token) throw new HttpError(401, 'Entre novamente na sua conta.')
-    const { uid, password } = (body ?? {}) as { uid?: unknown; password?: unknown }
+    const { uid, password } = body ?? {}
     if (typeof uid !== 'string' || !uid) throw new HttpError(400, 'Leitor não informado.')
     if (typeof password !== 'string' || password.length < 6) throw new HttpError(400, 'A senha precisa ter pelo menos 6 caracteres.')
     if (password.length > 128) throw new HttpError(400, 'Senha longa demais.')
@@ -69,7 +69,7 @@ async function setPassword(authorization: string | null, body: unknown): Promise
 }
 
 // Função da Vercel: POST /api/definir-senha  { uid, password }  (Authorization: Bearer <idToken>)
-export async function POST(request: Request): Promise<Response> {
+export async function POST(request) {
   const body = await request.json().catch(() => null)
   const r = await setPassword(request.headers.get('authorization'), body)
   return Response.json(r.json, { status: r.status })
