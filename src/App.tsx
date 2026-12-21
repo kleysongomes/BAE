@@ -24,6 +24,7 @@ const MemberDetail = lazy(() => import('./pages/staff/MemberDetail'))
 const SettingsPage = lazy(() => import('./pages/staff/Settings'))
 const ImportPage = lazy(() => import('./pages/staff/Import'))
 const ImportBiblivrePage = lazy(() => import('./pages/staff/ImportBiblivre'))
+const QuickAddPage = lazy(() => import('./pages/staff/QuickAdd'))
 import NotFound from './pages/NotFound'
 
 export default function App() {
@@ -52,6 +53,7 @@ export default function App() {
                   <Route path="emprestimos" element={<Loans />} />
                   <Route path="acervo" element={<Collection />} />
                   <Route path="acervo/:id" element={<TitleAdmin />} />
+                  <Route path="cadastro-rapido" element={<QuickAddPage />} />
                   <Route path="prateleiras" element={<Shelves />} />
                   <Route path="prateleiras/:id" element={<ShelfDetail />} />
                   <Route path="etiquetas" element={<Labels />} />

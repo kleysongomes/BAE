@@ -118,7 +118,13 @@ export const ScanInput = forwardRef<ScanInputHandle, {
 })
 
 /** Leitura pela câmera (requer HTTPS ou localhost). */
-export function CameraScanner({ open, onClose, onDetected }: { open: boolean; onClose: () => void; onDetected: (code: string) => void }) {
+export function CameraScanner({ open, onClose, onDetected, title = 'Ler código com a câmera', hint = 'Aponte para o código de barras da etiqueta do livro.' }: {
+  open: boolean
+  onClose: () => void
+  onDetected: (code: string) => void
+  title?: string
+  hint?: string
+}) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [error, setError] = useState('')
   const [facing, setFacing] = useState<'environment' | 'user'>('environment')
@@ -164,7 +170,7 @@ export function CameraScanner({ open, onClose, onDetected }: { open: boolean; on
     <Modal
       open={open}
       onClose={onClose}
-      title="Ler código com a câmera"
+      title={title}
       footer={
         <>
           <Button variant="outline" onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} icon={<SwitchCamera className="size-4" />}>
@@ -183,7 +189,7 @@ export function CameraScanner({ open, onClose, onDetected }: { open: boolean; on
           <div className="pointer-events-none absolute inset-6 rounded-lg border-2 border-white/50" />
         </div>
       )}
-      <p className="mt-3 text-center text-sm text-slate-500">Aponte para o código de barras da etiqueta do livro.</p>
+      <p className="mt-3 text-center text-sm text-slate-500">{hint}</p>
     </Modal>
   )
 }

@@ -128,6 +128,17 @@ export async function updateTitle(id: string, input: TitleInput) {
   await batch.commit()
 }
 
+/** Completa só os campos vazios do título (ex.: com os dados achados pelo ISBN). Nada é sobrescrito. */
+export async function fillEmptyTitleFields(t: Title, data: Partial<TitleInput>) {
+  const fills: Partial<TitleInput> = {}
+  for (const [k, v] of Object.entries(data) as [keyof TitleInput, TitleInput[keyof TitleInput]][]) {
+    const have = t[k]
+    if ((have === undefined || have === null || have === '') && v !== undefined && v !== null && v !== '') Object.assign(fills, { [k]: v })
+  }
+  if (!Object.keys(fills).length) return
+  await updateDoc(doc(col.titles, t.id), { ...fills, searchText: titleSearchText({ ...t, ...fills }), updatedAt: now() })
+}
+
 export async function deleteTitle(id: string) {
   const copies = await getDocs(query(col.copies, where('titleId', '==', id)))
   if (!copies.empty) throw new LibraryError('Remova ou dê baixa nos exemplares antes de excluir o título.')

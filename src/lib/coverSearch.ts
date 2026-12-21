@@ -312,3 +312,120 @@ export function googleErrorMessage(e: unknown): string {
   if (status === 403) return 'O Google recusou a chave (403). Confira as restrições da chave no Google Cloud: o site precisa estar liberado e a Books API marcada.'
   return 'Não foi possível buscar agora. Verifique a internet e tente de novo.'
 }
+
+/* ───────────────────────────── Cadastro pelo ISBN ───────────────────────────── */
+
+/** ISBN-10 → ISBN-13 (o código de barras da contracapa é sempre o de 13 dígitos). */
+export function isbn13(raw?: string): string {
+  const d = cleanIsbn(raw)
+  if (d.length !== 10) return d
+  const base = `978${d.slice(0, 9)}`
+  const sum = [...base].reduce((n, c, i) => n + Number(c) * (i % 2 ? 3 : 1), 0)
+  return base + ((10 - (sum % 10)) % 10)
+}
+
+/** Código lido é um ISBN de livro? (EAN-13 começando com 978/979, ou ISBN-10 válido) */
+export function isIsbn(raw: string): boolean {
+  const d = cleanIsbn(raw)
+  if (d.length === 13) return /^97[89]/.test(d) && [...d].reduce((n, c, i) => n + Number(c) * (i % 2 ? 3 : 1), 0) % 10 === 0
+  if (d.length === 10) return [...d].reduce((n, c, i) => n + (10 - i) * (c === 'X' ? 10 : Number(c)), 0) % 11 === 0
+  return false
+}
+
+export interface IsbnBook {
+  isbn: string
+  title: string
+  subtitle: string
+  author: string
+  publisher: string
+  year: number | null
+  pages: number | null
+  coverUrl: string
+  synopsis: string
+  /** De onde vieram os dados (para mostrar à equipe). */
+  sources: string[]
+}
+
+interface OLBook {
+  title?: string
+  subtitle?: string
+  authors?: { name?: string }[]
+  publishers?: { name?: string }[]
+  publish_date?: string
+  number_of_pages?: number
+  cover?: { large?: string; medium?: string }
+}
+
+interface GBFullItem {
+  volumeInfo?: {
+    title?: string
+    subtitle?: string
+    authors?: string[]
+    publisher?: string
+    publishedDate?: string
+    pageCount?: number
+    description?: string
+    imageLinks?: { thumbnail?: string; smallThumbnail?: string }
+  }
+}
+
+const yearOf = (s?: string) => Number(s?.match(/\b(1[5-9]\d\d|20\d\d)\b/)?.[1]) || null
+
+/**
+ * Dados do livro pelo ISBN. Open Library primeiro (grátis, sem cota); o Google Books só é consultado
+ * (1 consulta) quando o Open Library não tem o livro ou não tem a capa. Retorna null se nenhum dos dois achar.
+ * Erro do Google (cota, chave) não impede usar o que o Open Library achou.
+ */
+export async function lookupIsbn(raw: string, opts: { signal?: AbortSignal } = {}): Promise<IsbnBook | null> {
+  const isbn = isbn13(raw)
+  if (!isbn) return null
+  const book: IsbnBook = { isbn, title: '', subtitle: '', author: '', publisher: '', year: null, pages: null, coverUrl: '', synopsis: '', sources: [] }
+
+  try {
+    const data = (await getJson(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`, opts.signal)) as Record<string, OLBook>
+    const ol = data[`ISBN:${isbn}`]
+    if (ol?.title) {
+      book.title = ol.title
+      book.subtitle = ol.subtitle ?? ''
+      book.author = (ol.authors ?? []).map((a) => a.name).filter(Boolean).join(', ')
+      book.publisher = ol.publishers?.[0]?.name ?? ''
+      book.year = yearOf(ol.publish_date)
+      book.pages = ol.number_of_pages ?? null
+      book.coverUrl = ol.cover?.large ?? ol.cover?.medium ?? ''
+      book.sources.push('Open Library')
+    }
+  } catch {
+    /* sem internet ou Open Library fora do ar: tenta o Google */
+  }
+
+  let googleError: unknown = null
+  if (!book.title || !book.coverUrl) {
+    try {
+      const params = new URLSearchParams({ q: `isbn:${isbn}`, maxResults: '5', printType: 'books' })
+      const data = (await googleVolumes(params, opts.signal)) as { items?: GBFullItem[] }
+      const v = data.items?.map((i) => i.volumeInfo).find((x) => x?.title)
+      if (v) {
+        if (!book.title) {
+          book.title = v.title ?? ''
+          book.subtitle = v.subtitle ?? ''
+          book.author = (v.authors ?? []).join(', ')
+          book.publisher = v.publisher ?? ''
+          book.year = yearOf(v.publishedDate)
+          book.pages = v.pageCount || null
+        }
+        const img = v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail
+        if (!book.coverUrl && img) book.coverUrl = img.replace(/^http:/, 'https:').replace('&edge=curl', '') + '&fife=w400-h600'
+        const desc = v.description ? cleanSynopsis(v.description) : ''
+        if (desc.length >= 40 && looksPortuguese(desc)) book.synopsis = desc
+        book.sources.push('Google Livros')
+      }
+    } catch (e) {
+      googleError = e
+    }
+  }
+  if (!book.title) {
+    if (googleError && (googleError as { status?: number }).status === 429) throw googleError
+    return null
+  }
+  return book
+}

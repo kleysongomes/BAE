@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { BookPlus, Library, Rows3, Search, Tags, Wand2 } from 'lucide-react'
+import { BookPlus, Library, Rows3, ScanBarcode, Search, Tags, Wand2 } from 'lucide-react'
 import { useLibrary, useStaffData } from '../../lib/library'
 import { useDebounced } from '../../lib/hooks'
 import { assignNewCode, assignShelf, setLegacyCode } from '../../lib/db'
@@ -118,7 +118,12 @@ export default function Collection() {
       <PageHeader
         title="Acervo"
         subtitle={`${titles.length} títulos · ${copies.filter((c) => c.status !== 'baixado').length} exemplares`}
-        actions={<Button variant="gold" icon={<BookPlus className="size-4" />} onClick={() => setParams({ novo: '1' })}>Cadastrar livro</Button>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/cadastro-rapido"><Button variant="outline" icon={<ScanBarcode className="size-4" />}>Cadastro rápido (ISBN)</Button></Link>
+            <Button variant="gold" icon={<BookPlus className="size-4" />} onClick={() => setParams({ novo: '1' })}>Cadastrar livro</Button>
+          </div>
+        }
       />
 
       <Card className="mb-4 p-4">

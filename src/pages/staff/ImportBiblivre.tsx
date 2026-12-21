@@ -32,7 +32,7 @@ export default function ImportBiblivrePage() {
   const [finished, setFinished] = useState<{ newTitles: number; enriched: number; copies: number } | null>(null)
 
   // O plano é calculado uma vez por arquivo (não muda enquanto grava)
-  const plan = useMemo(() => (file && !loadingCatalog ? buildBiblivrePlan(file, titles) : null), [file, loadingCatalog])
+  const plan = useMemo(() => (file && !loadingCatalog ? buildBiblivrePlan(file, titles) : null), [file, loadingCatalog]) // eslint-disable-line react-hooks/exhaustive-deps
   const preview = useMemo(() => (plan ? biblivreWrites(plan, same, () => 'x').stats : null), [plan, same])
 
   if (!isAdmin) return <Navigate to="/admin" replace />

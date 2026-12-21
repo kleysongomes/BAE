@@ -4,11 +4,12 @@ import { query, where } from 'firebase/firestore'
 import { ArrowLeft, Copy as CopyIcon, Pencil, Plus, Tags, Trash2, Wand2 } from 'lucide-react'
 import { useLibrary } from '../../lib/library'
 import { useQuery } from '../../lib/hooks'
-import { addCopies, assignNewCode, col, deleteCopy, deleteTitle, updateCopy } from '../../lib/db'
+import { assignNewCode, col, deleteCopy, deleteTitle, updateCopy } from '../../lib/db'
 import { displayTitle, fmtDate } from '../../lib/format'
-import { COPY_STATUS_LABEL, type Acervo, type Copy, type CopyStatus, type Loan } from '../../lib/types'
+import { COPY_STATUS_LABEL, type Copy, type CopyStatus, type Loan } from '../../lib/types'
 import { AcervoBadge, Badge, BookCover, Button, Card, CodeTag, CopyStatusBadge, Empty, Field, LoanStatusBadge, Modal, Spinner, cx } from '../../components/ui'
 import { TitleFormModal } from '../../components/TitleForm'
+import { AddCopiesModal } from '../../components/AddCopiesModal'
 import { LegacyCodeModal } from './Collection'
 import { useToast } from '../../components/toast'
 
@@ -154,65 +155,6 @@ export default function TitleAdmin() {
       <EditCopyModal copy={editCopy} onClose={() => setEditCopy(null)} />
       <LegacyCodeModal copy={legacyFor} onClose={() => setLegacyFor(null)} />
     </div>
-  )
-}
-
-function AddCopiesModal({ open, onClose, titleId }: { open: boolean; onClose: () => void; titleId: string }) {
-  const { titlesById, shelves, settings } = useLibrary()
-  const [acervo, setAcervo] = useState<Acervo>('novo')
-  const [qty, setQty] = useState(1)
-  const [codes, setCodes] = useState('')
-  const [shelfId, setShelfId] = useState('')
-  const [busy, setBusy] = useState(false)
-  const toast = useToast()
-  const title = titlesById.get(titleId)
-
-  const submit = async () => {
-    if (!title) return
-    setBusy(true)
-    try {
-      const created = await addCopies(
-        { title, acervo, quantity: qty, legacyCodes: codes.split(/[\s,;]+/).filter(Boolean), shelfId: shelfId || null },
-        settings,
-      )
-      toast.success(`${created.length} exemplar(es) adicionado(s): ${created.join(', ')}`)
-      setCodes('')
-      setQty(1)
-      onClose()
-    } catch (e) {
-      toast.fail(e)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Modal open={open} onClose={onClose} title="Adicionar exemplares"
-      footer={<><Button variant="ghost" onClick={onClose}>Cancelar</Button><Button onClick={submit} loading={busy}>Adicionar</Button></>}>
-      <div className="space-y-4">
-        <Field label="Acervo">
-          <select className="input" value={acervo} onChange={(e) => setAcervo(e.target.value as Acervo)}>
-            <option value="novo">Acervo novo — gerar códigos ({settings.codePrefix}…)</option>
-            <option value="antigo">Acervo antigo — informar códigos legados</option>
-          </select>
-        </Field>
-        {acervo === 'novo' ? (
-          <Field label="Quantidade de volumes" hint="Cada volume recebe um código único automaticamente.">
-            <input className="input" type="number" min={1} max={50} value={qty} onChange={(e) => setQty(Number(e.target.value))} />
-          </Field>
-        ) : (
-          <Field label="Códigos legados" hint="Um por exemplar, separados por vírgula, espaço ou linha. Dá para ler com o leitor de código, um após o outro.">
-            <textarea className="input font-mono" rows={3} value={codes} onChange={(e) => setCodes(e.target.value)} />
-          </Field>
-        )}
-        <Field label="Prateleira">
-          <select className="input" value={shelfId} onChange={(e) => setShelfId(e.target.value)}>
-            <option value="">— Definir depois —</option>
-            {shelves.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
-          </select>
-        </Field>
-      </div>
-    </Modal>
   )
 }
 

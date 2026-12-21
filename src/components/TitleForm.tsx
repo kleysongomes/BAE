@@ -8,15 +8,21 @@ import { Alert, Button, Field, Modal, cx } from './ui'
 import { useToast } from './toast'
 import { CoverPicker } from './CoverPicker'
 import { SynopsisField } from './SynopsisField'
+import { googleErrorMessage, isIsbn, lookupIsbn } from '../lib/coverSearch'
+import { Search } from 'lucide-react'
 
 const empty: TitleInput = { title: '', author: '', category: '', subtitle: '', publisher: '', year: null, isbn: '', edition: '', pages: null, synopsis: '', coverUrl: '' }
 
 /** Cadastro/edição de título. No cadastro, já permite criar os exemplares (acervo novo ou antigo). */
-export function TitleFormModal({ open, onClose, title, onSaved }: {
+export function TitleFormModal({ open, onClose, title, onSaved, initial, initialShelfId = '' }: {
   open: boolean
   onClose: () => void
   title?: Title | null
-  onSaved?: (id: string) => void
+  /** Depois de salvar: id do título, categoria e prateleira usadas (o cadastro rápido lembra as duas). */
+  onSaved?: (id: string, info: { title: string; category: string; shelfId: string; codes: string[] }) => void
+  /** Cadastro já preenchido (ex.: dados achados pelo ISBN). */
+  initial?: Partial<TitleInput>
+  initialShelfId?: string
 }) {
   const { settings, shelves, titles } = useLibrary()
   const toast = useToast()
@@ -27,6 +33,8 @@ export function TitleFormModal({ open, onClose, title, onSaved }: {
   const [shelfId, setShelfId] = useState('')
   const [busy, setBusy] = useState(false)
   const [lastOpen, setLastOpen] = useState(false)
+  const [isbnBusy, setIsbnBusy] = useState(false)
+  const [isbnNote, setIsbnNote] = useState('')
 
   // Mesmo nome de um título já cadastrado ("Grande Conflito, O" = "O Grande Conflito")
   const nameKey = normalize(displayTitle(form.title))
@@ -35,15 +43,44 @@ export function TitleFormModal({ open, onClose, title, onSaved }: {
   if (open !== lastOpen) {
     setLastOpen(open)
     if (open) {
-      setForm(title ? { ...empty, ...title } : empty)
+      setForm(title ? { ...empty, ...title } : { ...empty, ...initial })
       setAcervo('novo')
       setQty(1)
       setLegacy('')
-      setShelfId('')
+      setShelfId(initialShelfId)
+      setIsbnNote('')
     }
   }
 
   const set = <K extends keyof TitleInput>(k: K, v: TitleInput[K]) => setForm((f) => ({ ...f, [k]: v }))
+
+  /** Preenche os campos vazios com os dados achados pelo ISBN (Open Library; Google só se precisar). */
+  const fillFromIsbn = async () => {
+    if (!isIsbn(form.isbn ?? '')) return setIsbnNote('ISBN inválido. Confira os números (10 ou 13 dígitos).')
+    setIsbnBusy(true)
+    setIsbnNote('')
+    try {
+      const b = await lookupIsbn(form.isbn ?? '')
+      if (!b) return setIsbnNote('Não achamos este ISBN. Preencha à mão.')
+      setForm((f) => ({
+        ...f,
+        isbn: b.isbn,
+        title: f.title || b.title,
+        subtitle: f.subtitle || b.subtitle,
+        author: f.author || b.author,
+        publisher: f.publisher || b.publisher,
+        year: f.year ?? b.year,
+        pages: f.pages ?? b.pages,
+        coverUrl: f.coverUrl || b.coverUrl,
+        synopsis: f.synopsis || b.synopsis,
+      }))
+      setIsbnNote(`Dados de ${b.sources.join(' e ')}. Confira antes de salvar.`)
+    } catch (e) {
+      setIsbnNote(googleErrorMessage(e))
+    } finally {
+      setIsbnBusy(false)
+    }
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -52,20 +89,21 @@ export function TitleFormModal({ open, onClose, title, onSaved }: {
       if (title) {
         await updateTitle(title.id, form)
         toast.success('Título atualizado.')
-        onSaved?.(title.id)
+        onSaved?.(title.id, { title: form.title, category: form.category, shelfId, codes: [] })
       } else {
         const id = await createTitle(form)
         const codes = legacy.split(/[\s,;]+/).filter(Boolean)
+        let created: string[] = []
         if (acervo === 'novo' && qty > 0) {
-          const created = await addCopies({ title: { id, ...form }, acervo, quantity: qty, shelfId: shelfId || null }, settings)
+          created = await addCopies({ title: { id, ...form }, acervo, quantity: qty, shelfId: shelfId || null }, settings)
           toast.success(`Livro cadastrado com ${created.length} exemplar(es): ${created.join(', ')}. Imprima as etiquetas!`)
         } else if (acervo === 'antigo' && codes.length) {
-          await addCopies({ title: { id, ...form }, acervo, legacyCodes: codes, shelfId: shelfId || null }, settings)
+          created = await addCopies({ title: { id, ...form }, acervo, legacyCodes: codes, shelfId: shelfId || null }, settings)
           toast.success(`Livro cadastrado com ${codes.length} exemplar(es) do acervo antigo.`)
         } else {
           toast.success('Livro cadastrado.')
         }
-        onSaved?.(id)
+        onSaved?.(id, { title: form.title, category: form.category, shelfId, codes: created })
       }
       onClose()
     } catch (err) {
@@ -103,8 +141,14 @@ export function TitleFormModal({ open, onClose, title, onSaved }: {
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Editora"><input className="input" value={form.publisher ?? ''} onChange={(e) => set('publisher', e.target.value)} /></Field>
           <Field label="Ano"><input className="input" type="number" value={form.year ?? ''} onChange={(e) => set('year', e.target.value ? Number(e.target.value) : null)} /></Field>
-          <Field label="ISBN"><input className="input" value={form.isbn ?? ''} onChange={(e) => set('isbn', e.target.value)} /></Field>
+          <Field label="ISBN">
+            <div className="flex gap-1.5">
+              <input className="input min-w-0" inputMode="numeric" value={form.isbn ?? ''} onChange={(e) => set('isbn', e.target.value)} />
+              <Button type="button" variant="outline" size="sm" icon={<Search className="size-4" />} loading={isbnBusy} disabled={!form.isbn?.trim()} onClick={() => void fillFromIsbn()} title="Preencher pelo ISBN" aria-label="Preencher pelo ISBN" />
+            </div>
+          </Field>
         </div>
+        {isbnNote && <p className="-mt-2 text-xs text-slate-500">{isbnNote}</p>}
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Edição"><input className="input" value={form.edition ?? ''} onChange={(e) => set('edition', e.target.value)} placeholder="Ex.: 1ª edição" /></Field>
           <Field label="Páginas"><input className="input" type="number" min={1} value={form.pages ?? ''} onChange={(e) => set('pages', e.target.value ? Number(e.target.value) : null)} /></Field>
