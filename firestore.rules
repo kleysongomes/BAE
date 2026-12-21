@@ -1,0 +1,104 @@
+rules_version = '2';
+
+// Regras de segurança da BAE.
+// Papéis (members/{uid}.role): 'leitor' | 'bibliotecario' | 'admin'.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function memberPath() {
+      return /databases/$(database)/documents/members/$(request.auth.uid);
+    }
+    function hasMember() {
+      return signedIn() && exists(memberPath());
+    }
+    function me() {
+      return get(memberPath()).data;
+    }
+    function isActive() {
+      return hasMember() && me().status == 'ativo';
+    }
+    function isStaff() {
+      return isActive() && me().role in ['bibliotecario', 'admin'];
+    }
+    function isAdmin() {
+      return isActive() && me().role == 'admin';
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Catálogo público: qualquer pessoa pode consultar o acervo.
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /titles/{id} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+    match /copies/{id} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+    match /shelves/{id} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+    // Registro de códigos (garante código único de exemplar, novo ou legado).
+    match /codes/{code} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+    match /counters/{id} {
+      allow read, write: if isStaff();
+    }
+
+    // Leitores. Contas próprias usam o uid como id do documento.
+    match /members/{id} {
+      allow read: if isStaff() || (signedIn() && id == request.auth.uid);
+
+      allow create: if
+        (isAdmin())
+        || (isStaff() && request.resource.data.role == 'leitor'
+            && request.resource.data.get('pendingRole', null) == null)
+        || (signedIn() && id == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.role == 'leitor'
+            && request.resource.data.status == 'ativo');
+
+      allow update: if
+        isAdmin()
+        || (isStaff() && !changed().hasAny(['role', 'pendingRole']))
+        || (signedIn() && id == request.auth.uid
+            && changed().hasOnly(['name', 'nameSearch', 'phone', 'updatedAt']));
+
+      // Bibliotecários podem apagar só cadastros de balcão (sem conta), ao juntar fichas duplicadas
+      allow delete: if isAdmin() || (isStaff() && resource.data.get('uid', null) == null);
+    }
+
+    // Empréstimos e pedidos.
+    match /loans/{id} {
+      allow read: if isStaff()
+        || (signedIn() && resource.data.memberId == request.auth.uid);
+
+      // Leitor só cria pedido (status 'solicitado') em nome próprio, sem exemplar definido.
+      allow create: if isStaff()
+        || (isActive()
+            && request.resource.data.memberId == request.auth.uid
+            && request.resource.data.status == 'solicitado'
+            && request.resource.data.copyId == null);
+
+      // Leitor só pode cancelar um pedido próprio que ainda não foi separado.
+      allow update: if isStaff()
+        || (signedIn() && resource.data.memberId == request.auth.uid
+            && resource.data.status == 'solicitado'
+            && request.resource.data.status == 'cancelado'
+            && changed().hasOnly(['status', 'updatedAt', 'closedAt']));
+
+      allow delete: if false;
+    }
+  }
+}

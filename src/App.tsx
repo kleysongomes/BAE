@@ -1,0 +1,68 @@
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { AuthProvider } from './auth/AuthContext'
+import { LibraryProvider, StaffDataProvider } from './lib/library'
+import { ToastProvider } from './components/toast'
+import { Spinner } from './components/ui'
+import { ReaderLayout, RequireAuth, StaffLayout } from './components/Layout'
+import { Login, Register, ResetPassword } from './pages/Auth'
+import Catalog from './pages/reader/Catalog'
+import TitleDetail from './pages/reader/TitleDetail'
+import MyLoans from './pages/reader/MyLoans'
+import Profile from './pages/reader/Profile'
+const Dashboard = lazy(() => import('./pages/staff/Dashboard'))
+const Circulation = lazy(() => import('./pages/staff/Circulation'))
+const Requests = lazy(() => import('./pages/staff/Requests'))
+const Loans = lazy(() => import('./pages/staff/Loans'))
+const Collection = lazy(() => import('./pages/staff/Collection'))
+const TitleAdmin = lazy(() => import('./pages/staff/TitleAdmin'))
+const Shelves = lazy(() => import('./pages/staff/Shelves'))
+const ShelfDetail = lazy(() => import('./pages/staff/ShelfDetail'))
+const Labels = lazy(() => import('./pages/staff/Labels'))
+const Members = lazy(() => import('./pages/staff/Members'))
+const MemberDetail = lazy(() => import('./pages/staff/MemberDetail'))
+const SettingsPage = lazy(() => import('./pages/staff/Settings'))
+import NotFound from './pages/NotFound'
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <LibraryProvider>
+          <StaffDataProvider>
+            <BrowserRouter>
+              <Suspense fallback={<Spinner />}>
+              <Routes>
+                <Route element={<ReaderLayout />}>
+                  <Route index element={<Catalog />} />
+                  <Route path="livro/:id" element={<TitleDetail />} />
+                  <Route path="entrar" element={<Login />} />
+                  <Route path="cadastro" element={<Register />} />
+                  <Route path="recuperar-senha" element={<ResetPassword />} />
+                  <Route path="minha-conta" element={<RequireAuth><MyLoans /></RequireAuth>} />
+                  <Route path="perfil" element={<RequireAuth><Profile /></RequireAuth>} />
+                  <Route path="*" element={<NotFound />} />
+                </Route>
+                <Route path="admin" element={<StaffLayout />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="atendimento" element={<Circulation />} />
+                  <Route path="pedidos" element={<Requests />} />
+                  <Route path="emprestimos" element={<Loans />} />
+                  <Route path="acervo" element={<Collection />} />
+                  <Route path="acervo/:id" element={<TitleAdmin />} />
+                  <Route path="prateleiras" element={<Shelves />} />
+                  <Route path="prateleiras/:id" element={<ShelfDetail />} />
+                  <Route path="etiquetas" element={<Labels />} />
+                  <Route path="leitores" element={<Members />} />
+                  <Route path="leitores/:id" element={<MemberDetail />} />
+                  <Route path="configuracoes" element={<SettingsPage />} />
+                </Route>
+              </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </StaffDataProvider>
+        </LibraryProvider>
+      </AuthProvider>
+    </ToastProvider>
+  )
+}

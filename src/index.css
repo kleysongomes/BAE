@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+/* Identidade visual: cores extraídas da logo da BAE */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+
+  --color-brand-50: #eef4fa;
+  --color-brand-100: #d6e3f1;
+  --color-brand-200: #adc6e2;
+  --color-brand-300: #7ea4cd;
+  --color-brand-400: #4f7fb3;
+  --color-brand-500: #2b5986;
+  --color-brand-600: #244c73;
+  --color-brand-700: #1e3f60;
+  --color-brand-800: #18324c;
+  --color-brand-900: #10233a;
+
+  --color-gold-50: #fdf7ea;
+  --color-gold-100: #f9eccb;
+  --color-gold-200: #f2d793;
+  --color-gold-300: #ebc15c;
+  --color-gold-400: #e2a72e;
+  --color-gold-500: #c98d1c;
+  --color-gold-600: #a26f15;
+  --color-gold-700: #7c5512;
+
+  --color-pearl-50: #faf8f7;
+  --color-pearl-100: #f3f0ee;
+  --color-pearl-200: #e4dedb;
+  --color-pearl-300: #d4cdc9;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-pearl-50 text-slate-800 antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-brand-800;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-gold-400;
+  }
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-lg border border-pearl-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm transition placeholder:text-slate-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-100 focus:outline-none disabled:bg-pearl-100;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold tracking-wide text-slate-600 uppercase;
+  }
+  .card {
+    @apply rounded-2xl border border-pearl-200 bg-white shadow-sm;
+  }
+  .table-base {
+    @apply w-full text-left text-sm;
+  }
+  .table-base th {
+    @apply border-b border-pearl-200 bg-pearl-50 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase;
+  }
+  .table-base td {
+    @apply border-b border-pearl-100 px-3 py-2.5 align-middle;
+  }
+  .table-base tbody tr:hover {
+    @apply bg-brand-50/40;
+  }
+}
+
+/* Impressão (comprovantes e etiquetas): só o conteúdo de <PrintPortal> vai para o papel */
+.print-only {
+  display: none;
+}
+@media print {
+  body:has(.print-only) > *:not(.print-only) {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+  @page {
+    margin: 10mm;
+  }
+}

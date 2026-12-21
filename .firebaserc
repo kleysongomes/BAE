@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "bae-biblioteca",
+    "beta": "demo-bae"
+  }
+}
