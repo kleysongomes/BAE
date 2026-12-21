@@ -63,8 +63,8 @@ export interface Title {
   /** Números dos livros do Biblivre (sistema antigo) que viraram este título na importação do backup. */
   biblivreIds?: number[]
   synopsis?: string
-  /** 'google' quando veio da busca automática (a equipe pode editar). */
-  synopsisSource?: 'google' | 'manual'
+  /** 'google' = busca automática; 'ia' = resposta importada do Gemini (a equipe pode editar). */
+  synopsisSource?: 'google' | 'manual' | 'ia'
   /** Quando a busca automática de sinopse já procurou este livro (achando ou não). */
   synopsisCheckedAt?: Timestamp
   coverUrl?: string

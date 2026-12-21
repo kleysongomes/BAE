@@ -9,6 +9,7 @@ import type { Settings } from '../../lib/types'
 import { Button, Card, Field, PageHeader } from '../../components/ui'
 import { useToast } from '../../components/toast'
 import { CoverBulk } from '../../components/CoverBulk'
+import { CoverFileExchange } from '../../components/CoverFileExchange'
 import { SynopsisBulk } from '../../components/SynopsisBulk'
 import { useNow } from '../../lib/hooks'
 import { DEFAULT_OPENING_HOURS, WEEKDAYS, fmtDeadline, pickupDeadline, returnDeadline, type OpeningSlot } from '../../lib/schedule'
@@ -79,6 +80,8 @@ function SettingsForm({ initial }: { initial: Settings }) {
         </Card>
 
         <CoverBulk />
+
+        <CoverFileExchange />
 
         <SynopsisBulk />
 
