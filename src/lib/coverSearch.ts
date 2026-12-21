@@ -3,8 +3,8 @@
  *  - Open Library (sem chave)
  *  - Google Books (opcional: precisa de chave de API gratuita do Google Cloud)
  *
- * Usado pelo script `npm run capas` (preenche o acervo) e pelo botão "Buscar capa"
- * no cadastro do livro. Só aceita automaticamente quando título E autor batem:
+ * Usado pelos botões "Buscar capa" e "Buscar sinopse no Google" do cadastro do livro
+ * e pela busca de sinopses em lote (Configurações). Só aceita automaticamente quando título E autor batem:
  * melhor ficar sem capa do que mostrar a capa de outro livro.
  */
 
@@ -176,4 +176,70 @@ export async function searchCovers(title: string, author: string, opts: Opts = {
 /** Melhor candidato que confere com o livro, ou null. */
 export function bestCover(cands: CoverCandidate[]): CoverCandidate | null {
   return cands.find((c) => c.score !== null) ?? null
+}
+
+/* ───────────────────────────── Sinopses (Google Books) ───────────────────────────── */
+
+export interface SynopsisResult {
+  text: string
+  /** Título e autor do resultado do Google, para conferência. */
+  title: string
+  authors: string[]
+}
+
+interface GBDescItem {
+  volumeInfo?: { title?: string; authors?: string[]; publisher?: string; language?: string; description?: string }
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+
+/** A descrição do Google às vezes vem com HTML simples (<p>, <br>, <b>) e entidades. */
+export function cleanSynopsis(raw: string): string {
+  return raw
+    .replace(/<\s*br\s*\/?>/gi, '\n')
+    .replace(/<\/\s*p\s*>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e: string) =>
+      e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENTITIES[e.toLowerCase()] ?? m))
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 2500)
+}
+
+/**
+ * Sinopse do livro no Google Books, só de um resultado que confere (título e autor, mesmas regras
+ * das capas) e em português. Funciona sem chave (cota menor); com chave, usa a cota do projeto.
+ * Erro 429 (cota esgotada) é repassado para quem chamou parar a busca em lote.
+ */
+export async function searchSynopsis(title: string, author: string, opts: Opts = {}): Promise<SynopsisResult | null> {
+  const t = unInvert(title)
+  const run = async (withAuthor: boolean) => {
+    const q = `intitle:${t}${withAuthor && author ? ` inauthor:${author}` : ''}`
+    const params = new URLSearchParams({ q, maxResults: '20', printType: 'books', langRestrict: 'pt' })
+    if (opts.googleKey) params.set('key', opts.googleKey)
+    const data = (await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`, opts.signal)) as { items?: GBDescItem[] }
+    return (data.items ?? [])
+      .map((i) => i.volumeInfo)
+      .filter((v): v is NonNullable<GBDescItem['volumeInfo']> => !!v?.title && !!v.description && /^pt/i.test(v.language ?? ''))
+      .map((v) => ({ v, score: matchScore(title, author, v.title!, v.authors ?? [], v.publisher ? [v.publisher] : []) }))
+      .filter((c): c is { v: typeof c.v; score: number } => c.score !== null)
+  }
+  let hits = await run(true)
+  if (!hits.length && author) hits = await run(false)
+  if (!hits.length) return null
+  // Melhor conferência; empate → descrição mais completa
+  hits.sort((a, b) => b.score - a.score || (b.v.description!.length - a.v.description!.length))
+  const best = hits[0].v
+  const text = cleanSynopsis(best.description!)
+  return text.length >= 40 ? { text, title: best.title!, authors: best.authors ?? [] } : null
+}
+
+/** Mensagem amigável para os erros do Google Books. */
+export function googleErrorMessage(e: unknown): string {
+  const status = (e as { status?: number })?.status
+  if (status === 429) return 'A cota gratuita do Google para hoje acabou. Tente de novo amanhã.'
+  if (status === 403) return 'O Google recusou a chave da Books API. Confira a chave nas configurações do Google Cloud.'
+  return 'Não foi possível buscar agora. Verifique a internet e tente de novo.'
 }

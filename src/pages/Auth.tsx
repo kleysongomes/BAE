@@ -1,7 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { authErrorMessage, useAuth } from '../auth/AuthContext'
-import { Alert, Button, Field } from '../components/ui'
+import { Alert, Avatar, Button, Field, Spinner } from '../components/ui'
+import { OpeningHours } from '../components/schedule'
+import { useDocument } from '../lib/hooks'
+import { teamRef } from '../lib/db'
 import { USING_EMULATORS } from '../lib/firebase'
 import { normalizePhone } from '../lib/format'
 
@@ -30,6 +33,7 @@ export function Login() {
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from
   const [login, setLogin] = useState('')
+  const [byEmail, setByEmail] = useState(false)
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -54,9 +58,33 @@ export function Login() {
     <AuthShell title="Entrar" subtitle="Acesse sua conta para pedir livros e acompanhar seus empréstimos.">
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert tone="red">{error}</Alert>}
-        <Field label="Telefone (ou e-mail)" hint="O mesmo telefone com DDD que você usou para criar a conta.">
-          <input className="input" type="text" inputMode="tel" autoComplete="username" placeholder="(84) 9 9999-9999" required value={login} onChange={(e) => setLogin(e.target.value)} />
+        <Field
+          label={byEmail ? 'E-mail' : 'Telefone'}
+          hint={byEmail ? 'O e-mail cadastrado na sua conta.' : 'O telefone com DDD da sua conta.'}
+        >
+          <input
+            key={byEmail ? 'email' : 'tel'}
+            className="input"
+            type={byEmail ? 'email' : 'text'}
+            inputMode={byEmail ? 'email' : 'tel'}
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoFocus={byEmail}
+            placeholder={byEmail ? 'seu@email.com' : '(84) 9 9999-9999'}
+            required
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
+          />
         </Field>
+        <button
+          type="button"
+          className="-mt-2 text-sm font-medium text-brand-600 hover:underline"
+          onClick={() => { setByEmail(!byEmail); setLogin('') }}
+        >
+          {byEmail ? 'Entrar com telefone' : 'Entrar com e-mail'}
+        </button>
         <Field label="Senha">
           <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
@@ -141,46 +169,33 @@ export function Register() {
 }
 
 export function ResetPassword() {
-  const { resetPassword } = useAuth()
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await resetPassword(email)
-      setSent(true)
-    } catch (err) {
-      setError(authErrorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const team = useDocument<{ names: string[] }>(teamRef)
+  const names = team.data?.names ?? []
   return (
-    <AuthShell title="Recuperar senha" subtitle="Esqueceu a senha? Veja como voltar a entrar.">
-      <div className="mb-5">
+    <AuthShell title="Esqueci a senha" subtitle="A equipe da biblioteca cria uma senha nova para você.">
+      <div className="space-y-5">
         <Alert tone="blue">
-          <strong>Criou a conta com o telefone?</strong> Procure a equipe da biblioteca para redefinir sua senha.
+          Procure alguém da equipe da biblioteca nos horários de atendimento. Eles definem uma nova senha na hora
+          e você já pode entrar.
         </Alert>
+        {team.loading ? <Spinner /> : names.length > 0 && (
+          <div>
+            <p className="mb-2 text-sm font-medium text-slate-700">Quem pode ajudar:</p>
+            <ul className="divide-y divide-pearl-100 rounded-xl border border-pearl-200">
+              {names.map((n) => (
+                <li key={n} className="flex items-center gap-3 px-3 py-2.5">
+                  <Avatar name={n} />
+                  <span className="font-medium">{n}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="rounded-xl bg-pearl-100 p-3 text-sm text-slate-600">
+          <OpeningHours />
+        </div>
+        <p className="text-center text-sm"><Link to="/entrar" className="text-brand-600 hover:underline">Voltar para entrar</Link></p>
       </div>
-      <p className="mb-3 text-sm font-medium text-slate-700">Se sua conta usa e-mail para entrar, enviaremos um link:</p>
-      {sent ? (
-        <Alert tone="green">Pronto! Se houver uma conta com esse e-mail, você receberá o link em instantes.</Alert>
-      ) : (
-        <form onSubmit={submit} className="space-y-4">
-          {error && <Alert tone="red">{error}</Alert>}
-          <Field label="E-mail">
-            <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Button type="submit" className="w-full" loading={busy}>Enviar link</Button>
-        </form>
-      )}
-      <p className="mt-4 text-center text-sm"><Link to="/entrar" className="text-brand-600 hover:underline">Voltar para entrar</Link></p>
     </AuthShell>
   )
 }

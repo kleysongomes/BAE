@@ -7,6 +7,7 @@ import type { Acervo, Title } from '../lib/types'
 import { Alert, Button, Field, Modal, cx } from './ui'
 import { useToast } from './toast'
 import { CoverPicker } from './CoverPicker'
+import { SynopsisField } from './SynopsisField'
 
 const empty: TitleInput = { title: '', author: '', category: '', subtitle: '', publisher: '', year: null, isbn: '', synopsis: '', coverUrl: '' }
 
@@ -104,7 +105,7 @@ export function TitleFormModal({ open, onClose, title, onSaved }: {
           <Field label="Ano"><input className="input" type="number" value={form.year ?? ''} onChange={(e) => set('year', e.target.value ? Number(e.target.value) : null)} /></Field>
           <Field label="ISBN"><input className="input" value={form.isbn ?? ''} onChange={(e) => set('isbn', e.target.value)} /></Field>
         </div>
-        <Field label="Sinopse"><textarea className="input" rows={3} value={form.synopsis ?? ''} onChange={(e) => set('synopsis', e.target.value)} /></Field>
+        <SynopsisField title={form.title} author={form.author} value={form.synopsis ?? ''} onChange={(t) => set('synopsis', t)} />
         <CoverPicker title={form.title} author={form.author} value={form.coverUrl ?? ''} onChange={(url) => set('coverUrl', url)} />
 
         {!title && (

@@ -59,6 +59,10 @@ export interface Title {
   year?: number | null
   isbn?: string
   synopsis?: string
+  /** 'google' quando veio da busca automática (a equipe pode editar). */
+  synopsisSource?: 'google' | 'manual'
+  /** Quando a busca automática de sinopse já procurou este livro (achando ou não). */
+  synopsisCheckedAt?: Timestamp
   coverUrl?: string
   searchText: string
   total: number
@@ -113,6 +117,9 @@ export interface Member {
   loginPhone?: string | null
   /** Contas do site que a equipe confirmou NÃO serem a mesma pessoa (some do alerta de duplicados). */
   notDuplicateOf?: string[]
+  /** Última senha definida pela equipe (quem e quando). */
+  passwordSetBy?: { id: string; name: string }
+  passwordSetAt?: Timestamp
   notes?: string
   createdAt?: Timestamp
   updatedAt?: Timestamp

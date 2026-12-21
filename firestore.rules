@@ -79,6 +79,22 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isStaff() && resource.data.get('uid', null) == null);
     }
 
+    // Entrar com e-mail numa conta criada por telefone. Id = sha256 do e-mail (minúsculo),
+    // então só acha quem já sabe o e-mail; listar é proibido. Só o dono grava, e só um
+    // apontamento para o próprio login, com o e-mail que está no próprio cadastro.
+    match /loginAliases/{hash} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['email', 'authEmail', 'uid'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.authEmail == request.auth.token.email
+        && request.resource.data.email == get(memberPath()).data.email.trim().lower()
+        && hash == hashing.sha256(request.resource.data.email).toHexString().lower()
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     // Empréstimos e pedidos.
     match /loans/{id} {
       allow read: if isStaff()

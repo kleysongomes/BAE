@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { query, where } from 'firebase/firestore'
-import { ArrowLeft, Link2, MessageCircle, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, KeyRound, Link2, MessageCircle, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { useStaffData } from '../../lib/library'
 import { useQuery } from '../../lib/hooks'
-import { col, linkMemberToAccount, payFine, updateMember } from '../../lib/db'
+import { col, linkMemberToAccount, payFine, staffSetPassword, updateMember } from '../../lib/db'
 import { displayTitle, fmtDate, fmtMoney, fmtPhone, isOverdue, loanFine, matches, normalize, normalizePhone, pendingFine, whatsappLink } from '../../lib/format'
 import { ROLE_LABEL, type Loan, type Member, type MemberStatus, type Role } from '../../lib/types'
 import { Alert, Avatar, Badge, Button, Card, CodeTag, Empty, Field, LoanStatusBadge, Modal, Spinner } from '../../components/ui'
@@ -29,6 +29,9 @@ function MemberView({ member, loans, loadingLoans }: { member: Member; loans: Lo
   const navigate = useNavigate()
   const [form, setForm] = useState({ name: member.name, phone: member.phone, email: member.email, notes: member.notes ?? '', status: member.status, role: (member.uid ? member.role : member.pendingRole ?? 'leitor') as Role })
   const [linking, setLinking] = useState(false)
+  const [settingPassword, setSettingPassword] = useState(false)
+  // Bibliotecário troca senha de leitor; administrador, de qualquer conta
+  const canSetPassword = !!member.uid && member.id !== me?.id && (isAdmin || member.role === 'leitor')
   const [busy, setBusy] = useState(false)
 
   const sorted = [...loans].sort((a, b) => b.requestedAt.toMillis() - a.requestedAt.toMillis())
@@ -87,6 +90,9 @@ function MemberView({ member, loans, loadingLoans }: { member: Member; loans: Lo
             {member.uid ? 'Unir com cadastro de balcão' : 'Vincular conta do site'}
           </Button>
         )}
+        {canSetPassword && (
+          <Button variant="outline" icon={<KeyRound className="size-4" />} onClick={() => setSettingPassword(true)}>Definir nova senha</Button>
+        )}
         {wa && <a href={wa} target="_blank" rel="noreferrer"><Button variant="outline" icon={<MessageCircle className="size-4" />}>WhatsApp</Button></a>}
       </div>
 
@@ -126,6 +132,7 @@ function MemberView({ member, loans, loadingLoans }: { member: Member; loans: Lo
         </Card>
 
         <LinkAccountModal open={linking} onClose={() => setLinking(false)} member={member} />
+        <SetPasswordModal open={settingPassword} onClose={() => setSettingPassword(false)} member={member} />
         <Card className="overflow-hidden">
           <div className="border-b border-pearl-200 px-4 py-3 font-semibold">Histórico de empréstimos</div>
           {loadingLoans ? <Spinner /> : sorted.length === 0 ? <Empty title="Nenhum empréstimo ainda" /> : (
@@ -249,6 +256,59 @@ function LinkAccountModal({ open, onClose, member }: { open: boolean; onClose: (
           ))}
         </div>
       )}
+    </Modal>
+  )
+}
+
+/** Leitor esqueceu a senha: a equipe define uma nova e conta para ele. */
+function SetPasswordModal({ open, onClose, member }: { open: boolean; onClose: () => void; member: Member }) {
+  const toast = useToast()
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const login = member.loginPhone ? fmtPhone(member.loginPhone) : member.email
+
+  const close = () => {
+    setPassword('')
+    setError('')
+    onClose()
+  }
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (password.length < 6) return setError('A senha precisa ter pelo menos 6 caracteres.')
+    setBusy(true)
+    setError('')
+    try {
+      await staffSetPassword(member.id, password)
+      toast.success(`Senha de ${member.name.split(' ')[0]} alterada. Informe a nova senha a ele(a).`)
+      close()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível trocar a senha.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title="Definir nova senha"
+      footer={<><Button variant="ghost" onClick={close}>Cancelar</Button><Button type="submit" form="set-password" loading={busy}>Salvar senha</Button></>}
+    >
+      <form id="set-password" onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-slate-600">
+          Confira que é mesmo <strong>{member.name}</strong>. Depois de salvar, informe a nova senha.
+          {login && <> Para entrar: <strong>{login}</strong>.</>}
+        </p>
+        {error && <Alert tone="red">{error}</Alert>}
+        <Field label="Nova senha" hint="Pelo menos 6 caracteres. A pessoa pode continuar usando essa senha.">
+          <input className="input" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} minLength={6} required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {member.passwordSetAt && member.passwordSetBy && (
+          <p className="text-xs text-slate-400">Última troca pela equipe: {fmtDate(member.passwordSetAt)}, por {member.passwordSetBy.name}.</p>
+        )}
+      </form>
     </Modal>
   )
 }

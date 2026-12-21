@@ -34,3 +34,9 @@ firebase-export-*/
 
 # Variáveis de produção ficam só na Vercel (nunca no repositório)
 .env.production
+
+# Vídeos de demonstração (não versionar)
+videos/
+
+# Pendências e anotações locais (não versionar)
+PENDENCIAS.md

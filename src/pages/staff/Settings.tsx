@@ -8,6 +8,7 @@ import { formatNewCode } from '../../lib/codes'
 import type { Settings } from '../../lib/types'
 import { Button, Card, Field, PageHeader } from '../../components/ui'
 import { useToast } from '../../components/toast'
+import { SynopsisBulk } from '../../components/SynopsisBulk'
 import { useNow } from '../../lib/hooks'
 import { DEFAULT_OPENING_HOURS, WEEKDAYS, fmtDeadline, pickupDeadline, returnDeadline, type OpeningSlot } from '../../lib/schedule'
 
@@ -67,6 +68,8 @@ function SettingsForm({ initial }: { initial: Settings }) {
           </div>
           <Link to="/admin/importar"><Button type="button" variant="outline">Abrir importação</Button></Link>
         </Card>
+
+        <SynopsisBulk />
 
         <OpeningHoursEditor value={s.openingHours} onChange={(v) => set('openingHours', v)} loanDays={s.loanDays} />
 

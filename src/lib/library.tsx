@@ -1,7 +1,7 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { orderBy, query, where } from 'firebase/firestore'
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
+import { orderBy, query, setDoc, where } from 'firebase/firestore'
 import { useAuth } from '../auth/AuthContext'
-import { col, settingsRef } from './db'
+import { col, settingsRef, teamRef } from './db'
 import { useDocument, useQuery } from './hooks'
 import { findDuplicates, type DuplicatePair } from './duplicates'
 import { DEFAULT_SETTINGS, type Copy, type Loan, type Member, type Settings, type Shelf, type Title } from './types'
@@ -59,7 +59,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
 /** Dados operacionais, assinados apenas quando há um bibliotecário logado. */
 export function StaffDataProvider({ children }: { children: ReactNode }) {
-  const { isStaff } = useAuth()
+  const { isStaff, isAdmin } = useAuth()
   const copies = useQuery<Copy>(isStaff ? col.copies : null, [isStaff])
   const members = useQuery<Member>(isStaff ? query(col.members, orderBy('nameSearch')) : null, [isStaff])
   const open = useQuery<Loan>(
@@ -70,6 +70,21 @@ export function StaffDataProvider({ children }: { children: ReactNode }) {
     isStaff ? query(col.loans, where('status', '==', 'devolvido'), where('finePaid', '==', false)) : null,
     [isStaff],
   )
+
+  // Mantém a lista pública de nomes da equipe (tela "Esqueci a senha") igual aos perfis atuais
+  const team = useDocument<{ names: string[] }>(isAdmin ? teamRef : null, [isAdmin])
+  const teamNames = useMemo(
+    () => members.data
+      .filter((m) => m.uid && m.status === 'ativo' && (m.role === 'bibliotecario' || m.role === 'admin'))
+      .map((m) => m.name.trim())
+      .sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [members.data],
+  )
+  useEffect(() => {
+    if (!isAdmin || members.loading || team.loading || !teamNames.length) return
+    if (JSON.stringify(team.data?.names ?? []) === JSON.stringify(teamNames)) return
+    void setDoc(teamRef, { names: teamNames }).catch(() => {})
+  }, [isAdmin, members.loading, team.loading, team.data, teamNames])
 
   const value = useMemo<StaffValue>(
     () => ({

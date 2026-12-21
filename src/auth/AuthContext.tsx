@@ -2,18 +2,17 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as fbSignOut,
   updateProfile,
   type User,
 } from 'firebase/auth'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore'
 import { useNavigate } from 'react-router'
 import { auth, db } from '../lib/firebase'
 import { createOwnMember, type StaffRef } from '../lib/db'
 import type { Member } from '../lib/types'
-import { normalizePhone, phoneLoginEmail } from '../lib/format'
+import { normalizePhone, phoneLoginEmail, PHONE_LOGIN_DOMAIN } from '../lib/format'
 
 /** Converte o que a pessoa digitou no login (telefone ou e-mail) no identificador do Firebase Auth. */
 /**
@@ -32,6 +31,22 @@ function loginToAuthEmails(login: string): string[] {
 
 const NOT_FOUND = new Set(['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-login-credentials'])
 
+/** sha256 (hex minúsculo) do e-mail normalizado: id do apontamento em loginAliases. */
+async function emailHash(email: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email))
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Login (e-mail interno) de uma conta de telefone que tenha esse e-mail no cadastro. */
+async function aliasFor(email: string): Promise<string | null> {
+  try {
+    const snap = await getDoc(doc(db, 'loginAliases', await emailHash(email)))
+    return snap.exists() ? (snap.data().authEmail as string) : null
+  } catch {
+    return null
+  }
+}
+
 interface AuthValue {
   user: User | null
   member: Member | null
@@ -44,7 +59,6 @@ interface AuthValue {
   /** Cria conta: telefone obrigatório (é o login); e-mail opcional, só para contato. */
   signUp: (name: string, phone: string, email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
-  resetPassword: (email: string) => Promise<void>
 }
 
 const AuthContext = createContext<AuthValue | null>(null)
@@ -89,6 +103,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user])
 
+  // Contas de telefone com e-mail no cadastro: registra o apontamento para também entrar pelo e-mail.
+  const aliasEmail = member?.email?.trim().toLowerCase() ?? ''
+  useEffect(() => {
+    if (!user?.email?.endsWith('@' + PHONE_LOGIN_DOMAIN) || !aliasEmail.includes('@') || member?.id !== user.uid) return
+    void emailHash(aliasEmail)
+      .then((h) => setDoc(doc(db, 'loginAliases', h), { email: aliasEmail, authEmail: user.email, uid: user.uid }))
+      .catch(() => {}) // e-mail já usado por outra conta, ou sem rede: o login por telefone continua valendo
+  }, [user, aliasEmail, member?.id])
+
   const value = useMemo<AuthValue>(() => {
     const memberLoading = user ? memberFor !== user.uid : memberFor === undefined
     const active = member?.status === 'ativo'
@@ -108,7 +131,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return
           } catch (e) {
             const code = (e as { code?: string }).code ?? ''
-            if (i === emails.length - 1 || !NOT_FOUND.has(code)) throw e
+            if (!NOT_FOUND.has(code)) throw e
+            if (i < emails.length - 1) continue
+            // E-mail que não é login: pode ser o e-mail de contato de uma conta criada por telefone
+            const alias = login.includes('@') ? await aliasFor(emails[0]) : null
+            if (!alias) throw e
+            await signInWithEmailAndPassword(auth, alias, password)
+            return
           }
         }
       },
@@ -120,7 +149,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await createOwnMember(cred.user.uid, name, email, digits, digits)
       },
       signOut: () => fbSignOut(auth),
-      resetPassword: (email) => sendPasswordResetEmail(auth, email.trim()),
     }
   }, [user, member, authReady, memberFor])
 

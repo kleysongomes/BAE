@@ -16,7 +16,7 @@ import {
   type DocumentReference,
   type Transaction,
 } from 'firebase/firestore'
-import { db } from './firebase'
+import { auth, db } from './firebase'
 import { formatNewCode, normalizeCode } from './codes'
 import { pickupDeadline, returnDeadline } from './schedule'
 import { cleanName, fmtPhone, lateDays, normalize, round2, toDate } from './format'
@@ -33,6 +33,30 @@ export const col = {
   loans: collection(db, 'loans'),
 }
 export const settingsRef = doc(db, 'settings', 'general')
+/** Resultado da busca automática de sinopse (null = procurado e não encontrado). */
+export async function setFoundSynopsis(titleId: string, text: string | null) {
+  await updateDoc(doc(col.titles, titleId), {
+    ...(text ? { synopsis: text, synopsisSource: 'google' } : {}),
+    synopsisCheckedAt: now(),
+  })
+}
+
+/** Nomes da equipe (público): a tela "Esqueci a senha" diz a quem procurar. */
+export const teamRef = doc(db, 'settings', 'equipe')
+
+/** A equipe define uma nova senha para o leitor (função do servidor em /api/definir-senha). */
+export async function staffSetPassword(uid: string, password: string) {
+  const token = await auth.currentUser?.getIdToken()
+  if (!token) throw new LibraryError('Entre novamente na sua conta.')
+  const r = await fetch('/api/definir-senha', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ uid, password }),
+  }).catch(() => null)
+  if (!r) throw new LibraryError('Sem conexão com o servidor.')
+  const j = (await r.json().catch(() => ({}))) as { error?: string }
+  if (!r.ok) throw new LibraryError(j.error ?? 'Não foi possível trocar a senha.')
+}
 const counterRef = doc(db, 'counters', 'copyCode')
 const codeRef = (code: string) => doc(db, 'codes', code)
 
