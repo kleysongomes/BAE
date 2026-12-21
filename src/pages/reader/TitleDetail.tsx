@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, BookPlus, MapPin, Pencil } from 'lucide-react'
+import { ArrowLeft, BookPlus, ExternalLink, MapPin, Pencil } from 'lucide-react'
 import { query, where } from 'firebase/firestore'
 import { useAuth } from '../../auth/AuthContext'
 import { useLibrary } from '../../lib/library'
@@ -81,7 +81,13 @@ export default function TitleDetail() {
             </div>
           )}
 
-          {title.synopsis && <p className="mt-5 max-w-2xl leading-relaxed whitespace-pre-line text-slate-700">{title.synopsis}</p>}
+          {title.synopsis ? (
+            <p className="mt-5 max-w-2xl leading-relaxed whitespace-pre-line text-slate-700">{title.synopsis}</p>
+          ) : (
+            <p className="mt-5 max-w-2xl text-sm text-slate-500">
+              Ainda não temos a sinopse deste livro. Use <strong>Saber mais no Google</strong> para conhecer o livro.
+            </p>
+          )}
 
           <div className="mt-6 flex flex-wrap gap-2">
             {member ? (
@@ -93,6 +99,9 @@ export default function TitleDetail() {
                 <Button size="lg" variant="gold" icon={<BookPlus className="size-5" />}>Entre para solicitar</Button>
               </Link>
             )}
+            <a href={googleUrl(title.title, title.author)} target="_blank" rel="noopener noreferrer">
+              <Button size="lg" variant="outline" icon={<ExternalLink className="size-4" />}>Saber mais no Google</Button>
+            </a>
             {isStaff && (
               <Link to={`/admin/acervo/${id}`}>
                 <Button size="lg" variant="outline" icon={<Pencil className="size-4" />}>Gerenciar no acervo</Button>
@@ -161,4 +170,10 @@ export default function TitleDetail() {
       </Modal>
     </div>
   )
+}
+
+/** Pesquisa normal do Google com o nome do livro e o autor (abre em outra aba; não usa a cota da API). */
+function googleUrl(title: string, author: string): string {
+  const q = [displayTitle(title), author].filter(Boolean).join(' ')
+  return `https://www.google.com/search?q=${encodeURIComponent(q)}`
 }
