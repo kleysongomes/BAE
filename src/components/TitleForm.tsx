@@ -9,7 +9,7 @@ import { useToast } from './toast'
 import { CoverPicker } from './CoverPicker'
 import { SynopsisField } from './SynopsisField'
 
-const empty: TitleInput = { title: '', author: '', category: '', subtitle: '', publisher: '', year: null, isbn: '', synopsis: '', coverUrl: '' }
+const empty: TitleInput = { title: '', author: '', category: '', subtitle: '', publisher: '', year: null, isbn: '', edition: '', pages: null, synopsis: '', coverUrl: '' }
 
 /** Cadastro/edição de título. No cadastro, já permite criar os exemplares (acervo novo ou antigo). */
 export function TitleFormModal({ open, onClose, title, onSaved }: {
@@ -105,8 +105,12 @@ export function TitleFormModal({ open, onClose, title, onSaved }: {
           <Field label="Ano"><input className="input" type="number" value={form.year ?? ''} onChange={(e) => set('year', e.target.value ? Number(e.target.value) : null)} /></Field>
           <Field label="ISBN"><input className="input" value={form.isbn ?? ''} onChange={(e) => set('isbn', e.target.value)} /></Field>
         </div>
-        <SynopsisField title={form.title} author={form.author} value={form.synopsis ?? ''} onChange={(t) => set('synopsis', t)} />
-        <CoverPicker title={form.title} author={form.author} value={form.coverUrl ?? ''} onChange={(url) => set('coverUrl', url)} />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Edição"><input className="input" value={form.edition ?? ''} onChange={(e) => set('edition', e.target.value)} placeholder="Ex.: 1ª edição" /></Field>
+          <Field label="Páginas"><input className="input" type="number" min={1} value={form.pages ?? ''} onChange={(e) => set('pages', e.target.value ? Number(e.target.value) : null)} /></Field>
+        </div>
+        <SynopsisField title={form.title} author={form.author} isbn={form.isbn} value={form.synopsis ?? ''} onChange={(t) => set('synopsis', t)} />
+        <CoverPicker title={form.title} author={form.author} isbn={form.isbn} value={form.coverUrl ?? ''} onChange={(url) => set('coverUrl', url)} />
 
         {!title && (
           <div className="rounded-xl border border-pearl-200 bg-pearl-50 p-4">

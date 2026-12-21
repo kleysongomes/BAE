@@ -5,7 +5,7 @@ import { Button, Field } from './ui'
 
 
 /** Campo de sinopse com "Buscar no Google" (só aceita resultado que confere título e autor). */
-export function SynopsisField({ title, author, value, onChange }: { title: string; author: string; value: string; onChange: (text: string) => void }) {
+export function SynopsisField({ title, author, isbn, value, onChange }: { title: string; author: string; isbn?: string; value: string; onChange: (text: string) => void }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null)
 
@@ -14,7 +14,7 @@ export function SynopsisField({ title, author, value, onChange }: { title: strin
     setBusy(true)
     setNote(null)
     try {
-      const r = await searchSynopsis(title, author)
+      const r = await searchSynopsis(title, author, { isbn })
       if (!r) return setNote({ tone: 'warn', text: `Não achamos sinopse em português para “${title}” no Google. Escreva uma, se quiser.` })
       onChange(r.text)
       setNote({ tone: 'ok', text: `Sinopse de “${r.title}”${r.authors.length ? ` (${r.authors.join(', ')})` : ''}, do Google Books. Revise antes de salvar.` })

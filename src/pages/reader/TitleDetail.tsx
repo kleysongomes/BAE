@@ -63,6 +63,8 @@ export default function TitleDetail() {
           <div className="mt-2 flex flex-wrap gap-x-4 text-sm text-slate-500">
             {title.publisher && <span>{title.publisher}</span>}
             {title.year && <span>{title.year}</span>}
+            {title.edition && <span>{title.edition}</span>}
+            {title.pages ? <span>{title.pages} páginas</span> : null}
             {title.isbn && <span>ISBN {title.isbn}</span>}
           </div>
 

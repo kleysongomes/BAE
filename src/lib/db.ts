@@ -41,6 +41,14 @@ export async function setFoundSynopsis(titleId: string, text: string | null) {
   })
 }
 
+/** Resultado da busca automática de capa (null = procurado e não encontrado). */
+export async function setFoundCover(titleId: string, url: string | null) {
+  await updateDoc(doc(col.titles, titleId), {
+    ...(url ? { coverUrl: url } : {}),
+    coverCheckedAt: now(),
+  })
+}
+
 /** Nomes da equipe (público): a tela "Esqueci a senha" diz a quem procurar. */
 export const teamRef = doc(db, 'settings', 'equipe')
 
@@ -83,10 +91,10 @@ export async function saveSettings(s: Settings) {
 
 export type TitleInput = Pick<
   Title,
-  'title' | 'author' | 'category' | 'subtitle' | 'publisher' | 'year' | 'isbn' | 'synopsis' | 'coverUrl'
+  'title' | 'author' | 'category' | 'subtitle' | 'publisher' | 'year' | 'isbn' | 'edition' | 'pages' | 'synopsis' | 'coverUrl'
 >
 
-function titleSearchText(t: TitleInput) {
+export function titleSearchText(t: Pick<Title, 'title' | 'subtitle' | 'author' | 'publisher' | 'isbn'>) {
   return normalize([t.title, t.subtitle, t.author, t.publisher, t.isbn].filter(Boolean).join(' '))
 }
 

@@ -35,23 +35,27 @@ export function SynopsisBulk() {
     setResult(null)
     let found = 0
     let done = 0
+    // Grava sem esperar a confirmação do banco a cada livro (a busca segue); confere tudo no fim
+    const saves: Promise<unknown>[] = []
     setProgress({ done, total: work.length, found })
     try {
       for (const group of work) {
         if (stop.current) break
         const first = group[0]
         const r = await searchSynopsis(first.title, first.author)
-        await Promise.all(group.map((t) => setFoundSynopsis(t.id, r?.text ?? null)))
+        saves.push(...group.map((t) => setFoundSynopsis(t.id, r?.text ?? null)))
         if (r) found += group.length
         done++
         setProgress({ done, total: work.length, found })
         await new Promise((ok) => setTimeout(ok, PAUSE_MS))
       }
+      await Promise.all(saves)
       setResult({
         tone: found ? 'green' : 'gold',
         text: `${stop.current ? 'Busca interrompida. ' : ''}${found} livro(s) ganharam sinopse. Os que não foram encontrados podem ser preenchidos à mão no cadastro do livro.`,
       })
     } catch (e) {
+      await Promise.allSettled(saves)
       setResult({ tone: 'red', text: `${googleErrorMessage(e)} ${found} livro(s) ganharam sinopse antes de parar; rode de novo para continuar de onde parou.` })
     } finally {
       setRunning(false)

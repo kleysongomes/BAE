@@ -58,12 +58,18 @@ export interface Title {
   publisher?: string
   year?: number | null
   isbn?: string
+  edition?: string
+  pages?: number | null
+  /** Números dos livros do Biblivre (sistema antigo) que viraram este título na importação do backup. */
+  biblivreIds?: number[]
   synopsis?: string
   /** 'google' quando veio da busca automática (a equipe pode editar). */
   synopsisSource?: 'google' | 'manual'
   /** Quando a busca automática de sinopse já procurou este livro (achando ou não). */
   synopsisCheckedAt?: Timestamp
   coverUrl?: string
+  /** Quando a busca automática de capa já procurou este livro (achando ou não). */
+  coverCheckedAt?: Timestamp
   searchText: string
   total: number
   available: number

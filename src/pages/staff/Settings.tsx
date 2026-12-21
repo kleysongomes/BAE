@@ -8,6 +8,7 @@ import { formatNewCode } from '../../lib/codes'
 import type { Settings } from '../../lib/types'
 import { Button, Card, Field, PageHeader } from '../../components/ui'
 import { useToast } from '../../components/toast'
+import { CoverBulk } from '../../components/CoverBulk'
 import { SynopsisBulk } from '../../components/SynopsisBulk'
 import { useNow } from '../../lib/hooks'
 import { DEFAULT_OPENING_HOURS, WEEKDAYS, fmtDeadline, pickupDeadline, returnDeadline, type OpeningSlot } from '../../lib/schedule'
@@ -68,6 +69,16 @@ function SettingsForm({ initial }: { initial: Settings }) {
           </div>
           <Link to="/admin/importar"><Button type="button" variant="outline">Abrir importação</Button></Link>
         </Card>
+
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-5 lg:col-span-2">
+          <div>
+            <h2 className="font-semibold">Importar do Biblivre</h2>
+            <p className="text-sm text-slate-600">Livros do sistema antigo (arquivo biblivre-acervo.json): completa os que já existem e cadastra os que faltam, com exemplares sem código.</p>
+          </div>
+          <Link to="/admin/importar-biblivre"><Button type="button" variant="outline">Abrir importação</Button></Link>
+        </Card>
+
+        <CoverBulk />
 
         <SynopsisBulk />
 

@@ -65,7 +65,7 @@ export default function TitleAdmin() {
           <p className="text-slate-600">{title.author || 'Autor não informado'}</p>
           <p className="mt-1 text-sm text-slate-500">
             {title.total} exemplar(es) · {title.available} disponível(is)
-            {title.publisher && ` · ${title.publisher}`}{title.year && ` · ${title.year}`}
+            {title.publisher && ` · ${title.publisher}`}{title.year && ` · ${title.year}`}{title.edition && ` · ${title.edition}`}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="outline" size="sm" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Editar dados</Button>

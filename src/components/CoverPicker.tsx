@@ -8,7 +8,7 @@ import { Badge, BookCover, Button, cx } from './ui'
  * Campo de capa do livro: mostra a capa atual, permite colar uma URL ou buscar
  * capas no Open Library / Google Books pelo título e autor e escolher uma.
  */
-export function CoverPicker({ title, author, value, onChange }: { title: string; author: string; value: string; onChange: (url: string) => void }) {
+export function CoverPicker({ title, author, isbn, value, onChange }: { title: string; author: string; isbn?: string; value: string; onChange: (url: string) => void }) {
   const [results, setResults] = useState<CoverCandidate[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -18,7 +18,7 @@ export function CoverPicker({ title, author, value, onChange }: { title: string;
     setBusy(true)
     setError('')
     try {
-      setResults((await searchCovers(title, author)).slice(0, 12))
+      setResults((await searchCovers(title, author, { isbn })).slice(0, 12))
     } catch {
       setError('Não foi possível buscar agora. Verifique a internet e tente de novo.')
     } finally {

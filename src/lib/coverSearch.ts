@@ -4,7 +4,7 @@
  *  - Google Books (pela função /api/google-books; chave GOOGLE_BOOKS_KEY só no servidor)
  *
  * Usado pelos botões "Buscar capa" e "Buscar sinopse no Google" do cadastro do livro
- * e pela busca de sinopses em lote (Configurações). Só aceita automaticamente quando título E autor batem:
+ * e pelas buscas de capas e sinopses em lote (Configurações). Com ISBN, procura por ele primeiro. Só aceita automaticamente quando título E autor batem:
  * melhor ficar sem capa do que mostrar a capa de outro livro.
  */
 
@@ -90,6 +90,30 @@ export function matchScore(title: string, author: string, candTitle: string, can
 
 interface Opts {
   signal?: AbortSignal
+  /** Quando o livro tem ISBN, procura por ele primeiro (bem mais certeiro que título + autor). */
+  isbn?: string
+  /**
+   * Economiza a cota do Google (1.000 consultas/dia): procura primeiro no Open Library (grátis)
+   * e só consulta o Google se lá não houver capa que confira. Usado na busca em lote.
+   */
+  saveQuota?: boolean
+}
+
+/** ISBN só com dígitos (10 ou 13), ou '' se não for um ISBN. */
+export function cleanIsbn(raw?: string): string {
+  const d = (raw ?? '').replace(/[^0-9Xx]/g, '').toUpperCase()
+  return /^(\d{13}|\d{9}[\dX])$/.test(d) ? d : ''
+}
+
+/**
+ * Resultado achado pelo ISBN: aceita se o título tiver ao menos uma palavra em comum
+ * (protege contra ISBN digitado errado no cadastro).
+ */
+function isbnScore(title: string, author: string, candTitle: string, candAuthors: string[], candPublishers: string[]): number | null {
+  const strict = matchScore(title, author, candTitle, candAuthors, candPublishers)
+  if (strict !== null) return Math.max(strict, 0.95)
+  const ct = new Set(tokens(candTitle))
+  return tokens(unInvert(title)).some((t) => t.length > 2 && ct.has(t)) ? 0.9 : null
 }
 
 /** Google Books via função do servidor (/api/google-books): a chave nunca vai para o navegador. */
@@ -121,8 +145,19 @@ async function openLibrary(title: string, author: string, opts: Opts): Promise<C
     const data = (await getJson(`https://openlibrary.org/search.json?${q}`, opts.signal)) as { docs?: OLDoc[] }
     return data.docs ?? []
   }
-  let docs = await run(true)
-  if (!docs.length && author) docs = await run(false)
+  const isbn = cleanIsbn(opts.isbn)
+  let byIsbn = false
+  let docs: OLDoc[] = []
+  if (isbn) {
+    const q = new URLSearchParams({ isbn, fields, limit: '5' })
+    docs = ((await getJson(`https://openlibrary.org/search.json?${q}`, opts.signal)) as { docs?: OLDoc[] }).docs ?? []
+    byIsbn = docs.some((d) => d.cover_i)
+  }
+  if (!byIsbn) {
+    docs = await run(true)
+    if (!docs.length && author) docs = await run(false)
+  }
+  const score = byIsbn ? isbnScore : matchScore
   return docs
     .filter((d) => d.cover_i && d.title)
     .map((d) => ({
@@ -133,7 +168,7 @@ async function openLibrary(title: string, author: string, opts: Opts): Promise<C
       publishers: d.publisher ?? [],
       year: d.first_publish_year,
       portuguese: !!d.language?.includes('por'),
-      score: matchScore(title, author, d.title!, d.author_name ?? [], d.publisher ?? []),
+      score: score(title, author, d.title!, d.author_name ?? [], d.publisher ?? []),
     }))
 }
 
@@ -143,12 +178,19 @@ interface GBItem {
 
 async function googleBooks(title: string, author: string, opts: Opts): Promise<CoverCandidate[]> {
   const t = unInvert(title)
-  const q = `intitle:${t}${author ? ` inauthor:${author}` : ''}`
-  const params = new URLSearchParams({ q, maxResults: '15', printType: 'books' })
-  const data = (await googleVolumes(params, opts.signal)) as { items?: GBItem[] }
-  return (data.items ?? [])
-    .map((i) => i.volumeInfo)
-    .filter((v): v is NonNullable<GBItem['volumeInfo']> => !!v?.title && !!(v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail))
+  const fetchItems = async (q: string) => {
+    const params = new URLSearchParams({ q, maxResults: '15', printType: 'books' })
+    const data = (await googleVolumes(params, opts.signal)) as { items?: GBItem[] }
+    return (data.items ?? [])
+      .map((i) => i.volumeInfo)
+      .filter((v): v is NonNullable<GBItem['volumeInfo']> => !!v?.title && !!(v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail))
+  }
+  const isbn = cleanIsbn(opts.isbn)
+  let items = isbn ? await fetchItems(`isbn:${isbn}`) : []
+  const byIsbn = items.length > 0
+  if (!byIsbn) items = await fetchItems(`intitle:${t}${author ? ` inauthor:${author}` : ''}`)
+  const score = byIsbn ? isbnScore : matchScore
+  return items
     .map((v) => ({
       url: (v.imageLinks!.thumbnail || v.imageLinks!.smallThumbnail)!.replace(/^http:/, 'https:').replace('&edge=curl', '') + '&fife=w400-h600', // versão maior (o padrão tem 128px)
       source: 'google' as const,
@@ -157,13 +199,23 @@ async function googleBooks(title: string, author: string, opts: Opts): Promise<C
       publishers: v.publisher ? [v.publisher] : [],
       year: v.publishedDate ? Number(v.publishedDate.slice(0, 4)) || undefined : undefined,
       portuguese: v.language === 'pt' || v.language === 'pt-BR',
-      score: matchScore(title, author, v.title!, v.authors ?? [], v.publisher ? [v.publisher] : []),
+      score: score(title, author, v.title!, v.authors ?? [], v.publisher ? [v.publisher] : []),
     }))
 }
 
 /** Todos os candidatos, os que conferem primeiro (edições em português na frente). */
 export async function searchCovers(title: string, author: string, opts: Opts = {}): Promise<CoverCandidate[]> {
-  const settled = await Promise.allSettled([googleBooks(title, author, opts), openLibrary(title, author, opts)])
+  let settled: PromiseSettledResult<CoverCandidate[]>[]
+  if (opts.saveQuota) {
+    const ol = await openLibrary(title, author, opts).then(
+      (value) => ({ status: 'fulfilled' as const, value }),
+      (reason: unknown) => ({ status: 'rejected' as const, reason }),
+    )
+    const olOk = ol.status === 'fulfilled' && ol.value.some((c) => c.score !== null)
+    settled = olOk ? [ol] : [ol, ...(await Promise.allSettled([googleBooks(title, author, opts)]))]
+  } else {
+    settled = await Promise.allSettled([googleBooks(title, author, opts), openLibrary(title, author, opts)])
+  }
   const all = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
   if (!all.length) {
     const err = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
@@ -228,18 +280,22 @@ export function looksPortuguese(text: string): boolean {
  */
 export async function searchSynopsis(title: string, author: string, opts: Opts = {}): Promise<SynopsisResult | null> {
   const t = unInvert(title)
-  const run = async (withAuthor: boolean) => {
-    const q = `intitle:${t}${withAuthor && author ? ` inauthor:${author}` : ''}`
-    const params = new URLSearchParams({ q, maxResults: '20', printType: 'books', langRestrict: 'pt' })
+  const fetchHits = async (q: string, byIsbn: boolean) => {
+    const params = new URLSearchParams({ q, maxResults: byIsbn ? '10' : '20', printType: 'books' })
+    if (!byIsbn) params.set('langRestrict', 'pt')
     const data = (await googleVolumes(params, opts.signal)) as { items?: GBDescItem[] }
+    const score = byIsbn ? isbnScore : matchScore
     return (data.items ?? [])
       .map((i) => i.volumeInfo)
       .filter((v): v is NonNullable<GBDescItem['volumeInfo']> => !!v?.title && !!v.description && looksPortuguese(cleanSynopsis(v.description)))
-      .map((v) => ({ v, score: matchScore(title, author, v.title!, v.authors ?? [], v.publisher ? [v.publisher] : []) }))
+      .map((v) => ({ v, score: score(title, author, v.title!, v.authors ?? [], v.publisher ? [v.publisher] : []) }))
       .filter((c): c is { v: typeof c.v; score: number } => c.score !== null)
   }
-  let hits = await run(true)
-  if (!hits.length && author) hits = await run(false)
+  const isbn = cleanIsbn(opts.isbn)
+  let hits = isbn ? await fetchHits(`isbn:${isbn}`, true) : []
+  if (!hits.length) hits = await fetchHits(`intitle:${t}${author ? ` inauthor:${author}` : ''}`, false)
+  // No máximo 2 consultas por livro (cota): com ISBN, a tentativa só pelo título fica de fora
+  if (!hits.length && author && !isbn) hits = await fetchHits(`intitle:${t}`, false)
   if (!hits.length) return null
   // Melhor conferência; empate → descrição mais completa
   hits.sort((a, b) => b.score - a.score || (b.v.description!.length - a.v.description!.length))
