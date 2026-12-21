@@ -43,10 +43,13 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LibraryValue>(() => {
     const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc.data ?? {}) }
     const cats = new Map(settings.categories.map((c) => [c.sigla, c.nome]))
+    // Capas antigas servidas pelo próprio site (/capas/...) foram removidas do repositório:
+    // esses livros contam como "sem capa" (a busca de capas em lote acha uma nova).
+    const list = titles.data.map((t) => (t.coverUrl?.startsWith('/capas/') ? { ...t, coverUrl: '' } : t))
     return {
       settings,
-      titles: titles.data,
-      titlesById: byMap(titles.data),
+      titles: list,
+      titlesById: byMap(list),
       shelves: shelves.data,
       shelvesById: byMap(shelves.data),
       categoryName: (s) => cats.get(s) ?? s ?? '',

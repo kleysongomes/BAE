@@ -25,14 +25,12 @@ export interface ImportPlan {
   codes: PlannedDoc[]
   members: PlannedDoc[]
   loans: PlannedDoc[]
-  stats: { titles: number; copies: number; legacy: number; covers: number; merged: number; duplicatedCodes: number; members: number; loans: number }
+  stats: { titles: number; copies: number; legacy: number; merged: number; duplicatedCodes: number; members: number; loans: number }
   warnings: string[]
 }
 
 export interface ImportOptions {
   newId: () => string
-  /** Capas já encontradas (scripts/data/capas.json): chave do livro → caminho da imagem */
-  covers?: Record<string, { url: string | null }>
   /** Cadastros que já existem no banco (ex.: a conta do administrador): não são duplicados e recebem os empréstimos com o mesmo nome */
   existingMembers?: { id: string; name: string; phone: string }[]
   now?: Date
@@ -72,7 +70,7 @@ const localEndOfDay = (d: Date) => new Date(d.getUTCFullYear(), d.getUTCMonth(),
 const localNoon = (d: Date) => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0)
 
 export function buildImportPlan(wb: ExcelJS.Workbook, opts: ImportOptions): ImportPlan {
-  const { newId, covers = {}, existingMembers = [] } = opts
+  const { newId, existingMembers = [] } = opts
   const now = opts.now ?? new Date()
   const warnings: string[] = []
   const sheet = (name: string) => {
@@ -147,10 +145,7 @@ export function buildImportPlan(wb: ExcelJS.Workbook, opts: ImportOptions): Impo
   const copies: PlannedDoc[] = []
   const codes: PlannedDoc[] = []
   const codeToCopy = new Map<string, { copy: PlannedDoc; title: PlannedDoc }>()
-  let coverCount = 0
   for (const t of groups.values()) {
-    const coverUrl = [t.title, ...t.variants.keys()].flatMap((v) => [covers[coverKey(v, t.author)]?.url, covers[coverKey(v, '')]?.url]).find(Boolean) ?? ''
-    if (coverUrl) coverCount++
     const title: PlannedDoc = {
       id: t.id,
       data: {
@@ -162,7 +157,7 @@ export function buildImportPlan(wb: ExcelJS.Workbook, opts: ImportOptions): Impo
         year: null,
         isbn: '',
         synopsis: '',
-        coverUrl,
+        coverUrl: '',
         searchText: normalize(`${t.title} ${t.author}`),
         total: t.codes.length,
         available: t.codes.length,
@@ -282,7 +277,6 @@ export function buildImportPlan(wb: ExcelJS.Workbook, opts: ImportOptions): Impo
       titles: titles.length,
       copies: copies.length,
       legacy: codes.length,
-      covers: coverCount,
       merged,
       duplicatedCodes,
       members: members.length,

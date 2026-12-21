@@ -8,7 +8,6 @@ import { db } from '../../lib/firebase'
 import { buildImportPlan, type ImportPlan } from '../../lib/importPlan'
 import { Alert, Button, Card, PageHeader } from '../../components/ui'
 import { useToast } from '../../components/toast'
-import covers from '../../../scripts/data/capas.json'
 
 /**
  * Importação inicial da planilha "BAE - Controle de Empréstimos.xlsx" (só administrador).
@@ -43,7 +42,6 @@ export default function ImportPage() {
       setPlan(
         buildImportPlan(wb, {
           newId: () => doc(collection(db, 'titles')).id,
-          covers: covers as Record<string, { url: string | null }>,
           // contas que já existem (ex.: a sua) não viram cadastros repetidos
           existingMembers: members.map((m) => ({ id: m.id, name: m.name, phone: m.phone })),
         }),
@@ -125,7 +123,7 @@ export default function ImportPage() {
                 <Stat label="Empréstimos" value={s.loans} />
               </div>
               <p className="text-sm text-slate-600">
-                {s.covers} título(s) com capa · prazo de {(plan.settings as { loanDays: number }).loanDays} dias · {(plan.settings as { categories: unknown[] }).categories.length} categorias.
+                Prazo de {(plan.settings as { loanDays: number }).loanDays} dias · {(plan.settings as { categories: unknown[] }).categories.length} categorias.
               </p>
               {plan.warnings.length > 0 && (
                 <Alert tone="gold">

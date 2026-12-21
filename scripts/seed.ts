@@ -19,7 +19,6 @@ import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { buildImportPlan, type PlannedDoc } from '../src/lib/importPlan'
-import { loadCoverCache } from './capas-cache'
 
 const PROJECT = 'demo-bae'
 const FS_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'
@@ -101,7 +100,6 @@ async function main() {
   await wb.xlsx.readFile(file)
   const plan = buildImportPlan(wb, {
     newId: () => db.collection('_').doc().id,
-    covers: loadCoverCache(),
     existingMembers: accounts,
     now,
   })
@@ -126,7 +124,7 @@ async function main() {
   const s = plan.stats
   const cfg = plan.settings as { loanDays: number; finePerDay: number; categories: unknown[] }
   console.log(`• Configurações: prazo ${cfg.loanDays} dias, multa R$ ${cfg.finePerDay}/dia, ${cfg.categories.length} categorias.`)
-  console.log(`• Acervo: ${s.titles} títulos, ${s.copies} exemplares (${s.legacy} com código legado, ${s.copies - s.legacy} sem código${s.duplicatedCodes ? `, ${s.duplicatedCodes} código(s) repetido(s)` : ''}; ${s.covers} com capa${s.merged ? `; ${s.merged} grafia(s) repetida(s) unificada(s)` : ''}).`)
+  console.log(`• Acervo: ${s.titles} títulos, ${s.copies} exemplares (${s.legacy} com código legado, ${s.copies - s.legacy} sem código${s.duplicatedCodes ? `, ${s.duplicatedCodes} código(s) repetido(s)` : ''}${s.merged ? `; ${s.merged} grafia(s) repetida(s) unificada(s)` : ''}).`)
   console.log('• Contas de teste criadas (senha bae123): admin@bae.local, bibliotecario@bae.local e leitor pelo telefone (84) 9 0000-0001')
   console.log(`• Leitores importados: ${s.members}.`)
   console.log(`• Empréstimos importados: ${s.loans}.`)
