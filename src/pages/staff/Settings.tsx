@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { useLibrary } from '../../lib/library'
@@ -58,6 +58,14 @@ function SettingsForm({ initial }: { initial: Settings }) {
             <textarea className="input" rows={4} value={s.rulesText} onChange={(e) => set('rulesText', e.target.value)} />
           </Field>
           <p className="text-xs text-slate-500">Mudanças de prazo e multa valem para novos empréstimos; os já registrados mantêm a regra da data em que foram feitos.</p>
+        </Card>
+
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-5 lg:col-span-2">
+          <div>
+            <h2 className="font-semibold">Importar planilha</h2>
+            <p className="text-sm text-slate-600">Carga inicial do acervo, leitores e empréstimos a partir do arquivo .xlsx da biblioteca (só com o acervo vazio).</p>
+          </div>
+          <Link to="/admin/importar"><Button type="button" variant="outline">Abrir importação</Button></Link>
         </Card>
 
         <OpeningHoursEditor value={s.openingHours} onChange={(v) => set('openingHours', v)} loanDays={s.loanDays} />

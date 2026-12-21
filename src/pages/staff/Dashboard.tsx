@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { AlarmClock, ArrowLeftRight, UsersRound, BookPlus, CircleDollarSign, ClipboardList, Library, PackageCheck, ScanBarcode, Users } from 'lucide-react'
+import { AlarmClock, ArrowLeftRight, FileSpreadsheet, UsersRound, BookPlus, CircleDollarSign, ClipboardList, Library, PackageCheck, ScanBarcode, Users } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { useLibrary, useStaffData } from '../../lib/library'
 import { useNow } from '../../lib/hooks'
@@ -9,7 +9,7 @@ import { Alert, Button, Card, Empty, PageHeader, Spinner, StatCard } from '../..
 import { WhatsAppButton } from '../../components/staff'
 
 export default function Dashboard() {
-  const { member } = useAuth()
+  const { member, isAdmin } = useAuth()
   const { titles } = useLibrary()
   const { openLoans, unpaidLoans, copies, members, duplicates, loading } = useStaffData()
   const now = useNow()
@@ -49,6 +49,14 @@ export default function Dashboard() {
           </>
         }
       />
+      {isAdmin && titles.length === 0 && (
+        <div className="mb-6">
+          <Alert tone="blue" icon={<FileSpreadsheet className="size-4" />}>
+            <span className="font-semibold">O acervo está vazio.</span> Faça a carga inicial a partir da planilha da biblioteca.{' '}
+            <Link to="/admin/importar" className="font-semibold underline">Importar planilha</Link>
+          </Alert>
+        </div>
+      )}
       {duplicates.length > 0 && (
         <div className="mb-6">
           <Alert tone="gold" icon={<UsersRound className="size-4" />}>

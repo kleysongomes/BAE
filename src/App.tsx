@@ -22,6 +22,7 @@ const Labels = lazy(() => import('./pages/staff/Labels'))
 const Members = lazy(() => import('./pages/staff/Members'))
 const MemberDetail = lazy(() => import('./pages/staff/MemberDetail'))
 const SettingsPage = lazy(() => import('./pages/staff/Settings'))
+const ImportPage = lazy(() => import('./pages/staff/Import'))
 import NotFound from './pages/NotFound'
 
 export default function App() {
@@ -56,6 +57,7 @@ export default function App() {
                   <Route path="leitores" element={<Members />} />
                   <Route path="leitores/:id" element={<MemberDetail />} />
                   <Route path="configuracoes" element={<SettingsPage />} />
+                  <Route path="importar" element={<ImportPage />} />
                 </Route>
               </Routes>
               </Suspense>
