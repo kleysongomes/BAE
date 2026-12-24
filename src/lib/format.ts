@@ -156,8 +156,8 @@ export function whatsappLink(phone: string, text: string): string | null {
   return `https://wa.me/${d}?text=${encodeURIComponent(text)}`
 }
 
-export function initials(name: string): string {
-  const parts = cleanName(name).split(' ').filter((p) => p.length > 2 || /^[A-Z]/.test(p))
+export function initials(name: string | null | undefined): string {
+  const parts = cleanName(name ?? '').split(' ').filter((p) => p.length > 2 || /^[A-Z]/.test(p))
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from '
 import { createPortal } from 'react-dom'
 import { Loader2, X } from 'lucide-react'
 import { displayTitle, initials } from '../lib/format'
+import { avatarUrl } from '../lib/avatars'
 import type { CopyStatus, LoanStatus, Acervo } from '../lib/types'
 import { COPY_STATUS_LABEL, LOAN_STATUS_LABEL } from '../lib/types'
 
@@ -281,7 +282,11 @@ export function BookCover({ title, url, className }: { title: string; author?: s
   )
 }
 
-export function Avatar({ name, className }: { name: string; className?: string }) {
+export function Avatar({ name, avatar, className }: { name: string; avatar?: string | null; className?: string }) {
+  const url = avatarUrl(avatar)
+  if (url) {
+    return <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" className={cx('size-9 shrink-0 rounded-full bg-brand-50 object-cover ring-1 ring-pearl-200', className)} />
+  }
   return (
     <div className={cx('flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700', className)}>
       {initials(name) || '?'}

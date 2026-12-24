@@ -97,7 +97,7 @@ export default function Members() {
                     <tr key={m.id} className="cursor-pointer" onClick={() => navigate(`/admin/leitores/${m.id}`)}>
                       <td>
                         <div className="flex items-center gap-3">
-                          <Avatar name={m.name} />
+                          <Avatar name={m.name} avatar={m.avatar} />
                           <div>
                             <div className="font-medium">{m.name}</div>
                             {!m.uid && <div className="text-xs text-slate-400">sem conta no site</div>}

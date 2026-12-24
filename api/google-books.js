@@ -1,11 +1,11 @@
 /**
  * Consulta ao Google Books feita pelo servidor, para a chave não ir para o navegador.
- * GET /api/google-books?q=...&maxResults=...&printType=books&langRestrict=pt
+ * GET /api/google-books?q=...&maxResults=...&printType=books&langRestrict=pt&filter=free-ebooks
  * A chave fica na variável GOOGLE_BOOKS_KEY da Vercel (sem prefixo público).
  * No beta local, o Vite chama este mesmo GET (chave em .env.development.local).
  */
 
-const ALLOWED = ['q', 'maxResults', 'printType', 'langRestrict']
+const ALLOWED = ['q', 'maxResults', 'printType', 'langRestrict', 'filter']
 
 export async function GET(request) {
   const key = process.env.GOOGLE_BOOKS_KEY
@@ -21,6 +21,8 @@ export async function GET(request) {
     if (v) params.set(name, v)
   }
   params.set('maxResults', String(Math.min(Number(params.get('maxResults')) || 15, 40)))
+  // Só o filtro de livros grátis (página "Livros grátis") é aceito
+  if (params.has('filter') && params.get('filter') !== 'free-ebooks') params.delete('filter')
   params.set('key', key)
 
   try {

@@ -38,7 +38,7 @@ export function MemberPicker({ onPick, autoFocus }: { onPick: (m: Member) => voi
         <div className="mt-2 overflow-hidden rounded-xl border border-pearl-200 bg-white">
           {results.map((m) => (
             <button key={m.id} onClick={() => onPick(m)} className="flex w-full items-center gap-3 border-b border-pearl-100 px-3 py-2.5 text-left last:border-0 hover:bg-brand-50">
-              <Avatar name={m.name} />
+              <Avatar name={m.name} avatar={m.avatar} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{m.name}</div>
                 <div className="text-xs text-slate-500">{fmtPhone(m.phone) || m.email || 'sem contato'}</div>

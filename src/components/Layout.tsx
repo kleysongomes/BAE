@@ -7,6 +7,7 @@ import {
   BookPlus,
   Library,
   LogOut,
+  Megaphone,
   Menu,
   ScanBarcode,
   Settings as SettingsIcon,
@@ -23,6 +24,7 @@ import { isOverdue } from '../lib/format'
 import { USING_EMULATORS } from '../lib/firebase'
 import { Avatar, Spinner, cx } from './ui'
 import { useOpeningShort } from './schedule'
+import { PropagandaBanner } from './Propaganda'
 
 export function Logo({ compact, light }: { compact?: boolean; light?: boolean }) {
   return (
@@ -63,7 +65,9 @@ export function ReaderLayout() {
           <Logo />
           <nav className="hidden items-center gap-1 md:flex">
             <NavLink to="/" end className={link}>Catálogo</NavLink>
+            <NavLink to="/livros-pdf" className={link}>Livros em PDF</NavLink>
             {user && <NavLink to="/minha-conta" className={link}>Meus livros</NavLink>}
+            {user && <NavLink to="/ranking" className={link}>Ranking</NavLink>}
             {isStaff && (
               <Link to="/admin" className="ml-2 rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600">
                 Área do bibliotecário
@@ -74,7 +78,7 @@ export function ReaderLayout() {
             {user ? (
               <>
                 <Link to="/perfil" className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-pearl-100">
-                  <Avatar name={member?.name ?? user.email ?? ''} className="size-8" />
+                  <Avatar name={member?.name ?? user.email ?? ''} avatar={member?.avatar} className="size-8" />
                   <span className="max-w-[10rem] truncate text-sm font-medium">{member?.name.split(' ')[0]}</span>
                 </Link>
                 <button onClick={signOutToHome} className="rounded-lg p-2 text-slate-500 hover:bg-pearl-100" title="Sair">
@@ -98,7 +102,9 @@ export function ReaderLayout() {
           <div className="border-t border-pearl-200 px-4 py-3 md:hidden" onClick={() => setOpen(false)}>
             <nav className="flex flex-col gap-1">
               <NavLink to="/" end className={link}>Catálogo</NavLink>
+              <NavLink to="/livros-pdf" className={link}>Livros em PDF</NavLink>
               {user && <NavLink to="/minha-conta" className={link}>Meus livros</NavLink>}
+              {user && <NavLink to="/ranking" className={link}>Ranking</NavLink>}
               {user && <NavLink to="/perfil" className={link}>Meu perfil</NavLink>}
               {isStaff && <NavLink to="/admin" className={link}>Área do bibliotecário</NavLink>}
               {user ? (
@@ -123,6 +129,7 @@ export function ReaderLayout() {
           <span>“Lâmpada para os meus pés é a tua palavra.” Sl 119:105</span>
         </div>
       </footer>
+      <PropagandaBanner />
     </div>
   )
 }
@@ -161,7 +168,10 @@ export function StaffLayout() {
     { to: '/admin/etiquetas', label: 'Etiquetas', icon: <Tags className="size-4" /> },
     { to: '/admin/leitores', label: 'Leitores', icon: <Users className="size-4" />, badge: duplicates.length, badgeTone: 'gold' },
   ]
-  if (member?.role === 'admin') items.push({ to: '/admin/configuracoes', label: 'Configurações', icon: <SettingsIcon className="size-4" /> })
+  if (member?.role === 'admin') {
+    items.push({ to: '/admin/propaganda', label: 'Propaganda', icon: <Megaphone className="size-4" /> })
+    items.push({ to: '/admin/configuracoes', label: 'Configurações', icon: <SettingsIcon className="size-4" /> })
+  }
 
   const nav = (
     <nav className="flex flex-col gap-0.5">

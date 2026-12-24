@@ -11,6 +11,9 @@ import { useToast } from '../../components/toast'
 import { CoverBulk } from '../../components/CoverBulk'
 import { CoverFileExchange } from '../../components/CoverFileExchange'
 import { SynopsisBulk } from '../../components/SynopsisBulk'
+import { RankingRecalc } from '../../components/RankingRecalc'
+import { BlockedBooksAdmin } from '../../components/BlockedBooksAdmin'
+import { AvatarsForAll } from '../../components/AvatarsForAll'
 import { useNow } from '../../lib/hooks'
 import { DEFAULT_OPENING_HOURS, WEEKDAYS, fmtDeadline, pickupDeadline, returnDeadline, type OpeningSlot } from '../../lib/schedule'
 
@@ -84,6 +87,12 @@ function SettingsForm({ initial }: { initial: Settings }) {
         <CoverFileExchange />
 
         <SynopsisBulk />
+
+        <RankingRecalc />
+
+        <AvatarsForAll />
+
+        <BlockedBooksAdmin />
 
         <OpeningHoursEditor value={s.openingHours} onChange={(v) => set('openingHours', v)} loanDays={s.loanDays} />
 

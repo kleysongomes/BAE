@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { query, where } from 'firebase/firestore'
-import { AlarmClock, BookCheck, BookOpen, CircleDollarSign, Hourglass, PackageCheck } from 'lucide-react'
+import { AlarmClock, BookCheck, BookOpen, CircleDollarSign, Download, Hourglass, PackageCheck, Trash2 } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { useLibrary } from '../../lib/library'
 import { useNow, useQuery } from '../../lib/hooks'
@@ -12,6 +12,8 @@ import { Alert, BookCover, Button, Card, CodeTag, Empty, LoanStatusBadge, PageHe
 import { useToast } from '../../components/toast'
 import { OpeningHours, PickupWhen } from '../../components/schedule'
 import { fmtDeadline, pickupDeadline } from '../../lib/schedule'
+import { downloadedToBook, removeDownload, useDownloads, type DownloadedBook } from '../../lib/pdfLibrary'
+import { FreeCover, freeBookPath } from './FreeBooks'
 
 export default function MyLoans() {
   const { user, member } = useAuth()
@@ -137,6 +139,8 @@ export default function MyLoans() {
         </Section>
       )}
 
+      {user && <DownloadedSection uid={user.uid} />}
+
       {g.history.length > 0 && (
         <Section title="Histórico">
           <Card className="overflow-x-auto">
@@ -202,5 +206,56 @@ function LoanCard({ loan, coverUrl, overdue, children }: { loan: Loan; coverUrl?
         <div className="mt-3">{children}</div>
       </div>
     </Card>
+  )
+}
+
+/** Livros em PDF que a pessoa baixou pela página "Livros em PDF". */
+function DownloadedSection({ uid }: { uid: string }) {
+  const downloads = useDownloads(uid)
+  const [removing, setRemoving] = useState('')
+  const toast = useToast()
+  const visible = downloads.data.filter((d) => !d.hidden)
+  if (downloads.loading || !visible.length) return null
+
+  const remove = async (d: DownloadedBook) => {
+    setRemoving(d.id)
+    try {
+      await removeDownload(uid, d.id)
+    } catch (e) {
+      toast.fail(e)
+    } finally {
+      setRemoving('')
+    }
+  }
+
+  return (
+    <section className="mb-8">
+      <h2 className="mb-3 font-serif text-2xl font-semibold">Livros em PDF baixados</h2>
+      <div className="grid gap-3 md:grid-cols-2">
+        {visible.map((d) => {
+          const book = downloadedToBook(d)
+          return (
+            <Card key={d.id} className="flex gap-4 p-4">
+              <Link to={freeBookPath(book)} state={{ book }} className="w-16 shrink-0">
+                <FreeCover book={book} />
+              </Link>
+              <div className="min-w-0 flex-1">
+                <Link to={freeBookPath(book)} state={{ book }} className="line-clamp-2 font-semibold text-slate-800 hover:text-brand-600">{d.title}</Link>
+                {d.author && <div className="line-clamp-1 text-sm text-slate-500">{d.author}</div>}
+                <div className="mt-1 text-xs text-slate-500">Baixado em {fmtDate(d.at)}{d.count && d.count > 1 ? ` · ${d.count} vezes` : ''}</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(d.pdfUrl || d.epubUrl) && (
+                    <a href={d.pdfUrl || d.epubUrl || ''} target="_blank" rel="noopener noreferrer">
+                      <Button size="sm" variant="outline" icon={<Download className="size-3.5" />}>Baixar de novo</Button>
+                    </a>
+                  )}
+                  <Button size="sm" variant="ghost" loading={removing === d.id} icon={<Trash2 className="size-3.5" />} onClick={() => void remove(d)}>Tirar da lista</Button>
+                </div>
+              </div>
+            </Card>
+          )
+        })}
+      </div>
+    </section>
   )
 }

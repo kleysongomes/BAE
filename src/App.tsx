@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthContext'
 import { LibraryProvider, StaffDataProvider } from './lib/library'
 import { ToastProvider } from './components/toast'
@@ -10,6 +10,9 @@ import Catalog from './pages/reader/Catalog'
 import TitleDetail from './pages/reader/TitleDetail'
 import MyLoans from './pages/reader/MyLoans'
 import Profile from './pages/reader/Profile'
+const Ranking = lazy(() => import('./pages/reader/Ranking'))
+const FreeBooks = lazy(() => import('./pages/reader/FreeBooks'))
+const FreeBookDetail = lazy(() => import('./pages/reader/FreeBookDetail'))
 const Dashboard = lazy(() => import('./pages/staff/Dashboard'))
 const Circulation = lazy(() => import('./pages/staff/Circulation'))
 const Requests = lazy(() => import('./pages/staff/Requests'))
@@ -25,6 +28,7 @@ const SettingsPage = lazy(() => import('./pages/staff/Settings'))
 const ImportPage = lazy(() => import('./pages/staff/Import'))
 const ImportBiblivrePage = lazy(() => import('./pages/staff/ImportBiblivre'))
 const QuickAddPage = lazy(() => import('./pages/staff/QuickAdd'))
+const PropagandaPage = lazy(() => import('./pages/staff/PropagandaAdmin'))
 import NotFound from './pages/NotFound'
 
 export default function App() {
@@ -44,6 +48,11 @@ export default function App() {
                   <Route path="recuperar-senha" element={<ResetPassword />} />
                   <Route path="minha-conta" element={<RequireAuth><MyLoans /></RequireAuth>} />
                   <Route path="perfil" element={<RequireAuth><Profile /></RequireAuth>} />
+                  <Route path="ranking" element={<RequireAuth><Ranking /></RequireAuth>} />
+                  <Route path="livros-pdf" element={<FreeBooks />} />
+                  <Route path="livros-pdf/google/:id" element={<FreeBookDetail google />} />
+                  <Route path="livros-pdf/:id" element={<FreeBookDetail />} />
+                  <Route path="livros-gratis" element={<Navigate to="/livros-pdf" replace />} />
                   <Route path="*" element={<NotFound />} />
                 </Route>
                 <Route path="admin" element={<StaffLayout />}>
@@ -60,6 +69,7 @@ export default function App() {
                   <Route path="leitores" element={<Members />} />
                   <Route path="leitores/:id" element={<MemberDetail />} />
                   <Route path="configuracoes" element={<SettingsPage />} />
+                  <Route path="propaganda" element={<PropagandaPage />} />
                   <Route path="importar" element={<ImportPage />} />
                   <Route path="importar-biblivre" element={<ImportBiblivrePage />} />
                 </Route>

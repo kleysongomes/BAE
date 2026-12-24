@@ -127,7 +127,43 @@ export interface Member {
   passwordSetBy?: { id: string; name: string }
   passwordSetAt?: Timestamp
   notes?: string
+  /** Foto de perfil escolhida (nome do arquivo em src/assets/avatares). */
+  avatar?: string | null
   createdAt?: Timestamp
+  updatedAt?: Timestamp
+}
+
+/**
+ * Linha do ranking de leitores (coleção pública para quem está logado: ranking/{memberId}).
+ * Conta os livros devolvidos; `years` guarda a contagem por ano da devolução.
+ */
+export interface RankingEntry {
+  id: string
+  /** Nome curto (primeiro nome + inicial do último), nunca o nome completo. */
+  name: string
+  avatar?: string | null
+  /** Livros da biblioteca devolvidos. */
+  count: number
+  years?: Record<string, number>
+  /** Livros em PDF diferentes que a pessoa baixou pelo site. */
+  pdfs?: number
+  /** A pessoa pediu para não aparecer no ranking. */
+  hidden?: boolean
+}
+
+/** Banner de propaganda no rodapé do site (settings/propaganda). */
+export interface Propaganda {
+  active: boolean
+  /** Imagem comprimida no navegador, gravada como data URL. */
+  image: string
+  text: string
+  linkUrl: string
+  /** Texto exibido no lugar do endereço do link. */
+  linkLabel: string
+  /** Depois de fechado, volta a aparecer para quem está logado após estes minutos. */
+  reopenMinutes: number
+  /** Muda a cada publicação: um banner novo aparece mesmo para quem fechou o anterior. */
+  version: number
   updatedAt?: Timestamp
 }
 

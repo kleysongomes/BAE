@@ -73,7 +73,7 @@ function MemberView({ member, loans, loadingLoans }: { member: Member; loans: Lo
     <div>
       <Link to="/admin/leitores" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600"><ArrowLeft className="size-4" /> Leitores</Link>
       <div className="mb-6 flex flex-wrap items-center gap-4">
-        <Avatar name={member.name} className="size-16 text-lg" />
+        <Avatar name={member.name} avatar={member.avatar} className="size-16 text-lg" />
         <div className="flex-1">
           <h1 className="font-serif text-3xl font-semibold">{member.name}</h1>
           <div className="mt-1 flex flex-wrap gap-2">
@@ -245,7 +245,7 @@ function LinkAccountModal({ open, onClose, member }: { open: boolean; onClose: (
               onClick={() => setPick(m)}
               className={`flex w-full items-center gap-3 border-b border-pearl-100 px-3 py-2.5 text-left last:border-0 ${pick?.id === m.id ? 'bg-brand-50 ring-2 ring-brand-300 ring-inset' : 'hover:bg-pearl-50'}`}
             >
-              <Avatar name={m.name} />
+              <Avatar name={m.name} avatar={m.avatar} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{m.name}</div>
                 <div className="truncate text-xs text-slate-500">{[m.email, fmtPhone(m.phone)].filter(Boolean).join(' · ') || 'sem contato'}</div>

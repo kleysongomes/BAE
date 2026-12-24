@@ -3,10 +3,12 @@ import {
   arrayUnion,
   addDoc,
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
+  increment,
   query,
   runTransaction,
   setDoc,
@@ -21,6 +23,7 @@ import { formatNewCode, normalizeCode } from './codes'
 import { pickupDeadline, returnDeadline } from './schedule'
 import { cleanName, fmtPhone, lateDays, normalize, round2, toDate } from './format'
 import { ROLE_LABEL } from './types'
+import { randomAvatar } from './avatars'
 import type { Acervo, Copy, CopyStatus, Loan, Member, Role, Settings, Shelf, Title } from './types'
 
 // ───────────────────────── Referências ─────────────────────────
@@ -31,8 +34,11 @@ export const col = {
   shelves: collection(db, 'shelves'),
   members: collection(db, 'members'),
   loans: collection(db, 'loans'),
+  ranking: collection(db, 'ranking'),
 }
 export const settingsRef = doc(db, 'settings', 'general')
+/** Banner de propaganda do site (só o administrador grava). */
+export const propagandaRef = doc(db, 'settings', 'propaganda')
 /** Resultado da busca automática de sinopse (null = procurado e não encontrado). */
 export async function setFoundSynopsis(titleId: string, text: string | null) {
   await updateDoc(doc(col.titles, titleId), {
@@ -371,6 +377,7 @@ export async function createWalkInMember(input: MemberInput): Promise<string> {
     role: 'leitor',
     status: 'ativo',
     origin: 'balcao',
+    avatar: randomAvatar(),
     createdAt: now(),
     updatedAt: now(),
   } satisfies Omit<Member, 'id'>)
@@ -459,6 +466,7 @@ export async function createOwnMember(uid: string, name: string, email: string, 
     role: 'leitor',
     status: 'ativo',
     origin: 'cadastro',
+    avatar: randomAvatar(),
     createdAt: now(),
     updatedAt: now(),
   } satisfies Omit<Member, 'id'>)
@@ -687,7 +695,23 @@ export async function returnCopy(copyId: string, staff: StaffRef, note = ''): Pr
     return { loan: { ...loan, ...patch }, lateDays: days, fine }
   })
   await recountTitle(result.loan.titleId)
+  void countForRanking(result.loan)
   return result
+}
+
+/** Ranking de leitores: cada devolução conta um livro lido (no total e no ano). Sem rede ou sem
+ * permissão, não atrapalha a devolução; o botão "Recalcular ranking" acerta depois. */
+async function countForRanking(loan: Loan) {
+  const year = String((toDate(loan.returnedAt ?? null) ?? new Date()).getFullYear())
+  try {
+    await setDoc(
+      doc(col.ranking, loan.memberId),
+      { name: rankingName(loan.memberName), count: increment(1), years: { [year]: increment(1) }, updatedAt: now() },
+      { merge: true },
+    )
+  } catch (e) {
+    console.warn('Ranking não atualizado', e)
+  }
 }
 
 export async function renewLoan(loan: Loan, settings: Settings, staff: StaffRef) {
@@ -727,3 +751,97 @@ export async function waiveFine(loanId: string, staff: StaffRef) {
 }
 
 export const copyStatusOrder: CopyStatus[] = ['disponivel', 'reservado', 'emprestado', 'manutencao', 'extraviado', 'baixado']
+
+// ───────────────────────── Ranking e perfil ─────────────────────────
+
+/** Nome mostrado no ranking: primeiro nome + inicial do último ("Maria S."). */
+export function rankingName(full: string): string {
+  const parts = cleanName(full || '').split(/\s+/).filter(Boolean)
+  if (!parts.length) return 'Leitor'
+  if (parts.length === 1) return parts[0]
+  return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`
+}
+
+/** Foto de perfil escolhida pela própria pessoa (também aparece no ranking). */
+export async function setOwnAvatar(uid: string, avatar: string | null) {
+  const batch = writeBatch(db)
+  batch.update(doc(col.members, uid), { avatar, updatedAt: now() })
+  batch.set(doc(col.ranking, uid), { avatar }, { merge: true })
+  await batch.commit()
+}
+
+/** A pessoa escolhe se aparece ou não no ranking de leitores. */
+export async function setRankingHidden(uid: string, hidden: boolean) {
+  await setDoc(doc(col.ranking, uid), { hidden }, { merge: true })
+}
+
+/**
+ * Refaz o ranking a partir de todos os empréstimos devolvidos (corrige contagens antigas,
+ * fichas juntadas etc.). Mantém foto e a opção "não aparecer" de cada leitor.
+ */
+export async function recalcRanking(membersById: Map<string, Member>): Promise<number> {
+  const [loans, current, downloads] = await Promise.all([
+    getDocs(query(col.loans, where('status', '==', 'devolvido'))),
+    getDocs(col.ranking),
+    getDocs(collectionGroup(db, 'downloads')),
+  ])
+  // Livros em PDF diferentes baixados por leitor (members/{id}/downloads/{livro})
+  const pdfs = new Map<string, number>()
+  for (const d of downloads.docs) {
+    const memberId = d.ref.parent.parent?.id
+    if (memberId) pdfs.set(memberId, (pdfs.get(memberId) ?? 0) + 1)
+  }
+  const stats = new Map<string, { name: string; count: number; years: Record<string, number> }>()
+  for (const d of loans.docs) {
+    const l = d.data() as Loan
+    const when = toDate(l.returnedAt ?? l.closedAt ?? null)
+    const s = stats.get(l.memberId) ?? { name: membersById.get(l.memberId)?.name ?? l.memberName, count: 0, years: {} }
+    s.count++
+    if (when) {
+      const y = String(when.getFullYear())
+      s.years[y] = (s.years[y] ?? 0) + 1
+    }
+    stats.set(l.memberId, s)
+  }
+  const writes: [string, Record<string, unknown>][] = []
+  for (const [id, s] of stats) {
+    const m = membersById.get(id)
+    writes.push([id, { name: rankingName(s.name), count: s.count, years: s.years, pdfs: pdfs.get(id) ?? 0, updatedAt: now(), ...(m?.avatar ? { avatar: m.avatar } : {}) }])
+  }
+  for (const [id, n] of pdfs) {
+    if (stats.has(id)) continue
+    const m = membersById.get(id)
+    writes.push([id, { name: rankingName(m?.name ?? ''), count: 0, years: {}, pdfs: n, updatedAt: now(), ...(m?.avatar ? { avatar: m.avatar } : {}) }])
+  }
+  for (const d of current.docs) {
+    if (!stats.has(d.id) && !pdfs.has(d.id) && (d.data().count || d.data().pdfs)) writes.push([d.id, { count: 0, years: {}, pdfs: 0, updatedAt: now() }])
+  }
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db)
+    for (const [id, data] of writes.slice(i, i + 400)) batch.set(doc(col.ranking, id), data, { mergeFields: Object.keys(data) })
+    await batch.commit()
+  }
+  return new Set([...stats.keys(), ...pdfs.keys()]).size
+}
+
+/**
+ * Dá uma foto aleatória a todos os cadastros que ainda não têm (só o administrador).
+ * Quem já está no ranking recebe a mesma foto lá.
+ */
+export async function giveAvatarsToAll(members: Member[]): Promise<number> {
+  const missing = members.filter((m) => !m.avatar)
+  if (!missing.length) return 0
+  const ranked = new Set((await getDocs(col.ranking)).docs.map((d) => d.id))
+  const writes: [DocumentReference, Record<string, unknown>][] = []
+  for (const m of missing) {
+    const avatar = randomAvatar()
+    writes.push([doc(col.members, m.id), { avatar, updatedAt: now() }])
+    if (ranked.has(m.id)) writes.push([doc(col.ranking, m.id), { avatar }])
+  }
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db)
+    for (const [ref, data] of writes.slice(i, i + 400)) batch.update(ref, data)
+    await batch.commit()
+  }
+  return missing.length
+}

@@ -67,16 +67,71 @@ service cloud.firestore {
         || (signedIn() && id == request.auth.uid
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.role == 'leitor'
-            && request.resource.data.status == 'ativo');
+            && request.resource.data.status == 'ativo'
+            && validAvatar(request.resource.data.get('avatar', null)));
 
       allow update: if
         isAdmin()
         || (isStaff() && !changed().hasAny(['role', 'pendingRole']))
         || (signedIn() && id == request.auth.uid
-            && changed().hasOnly(['name', 'nameSearch', 'phone', 'updatedAt']));
+            && changed().hasOnly(['name', 'nameSearch', 'phone', 'avatar', 'updatedAt'])
+            && validAvatar(request.resource.data.get('avatar', null)));
 
       // Bibliotecários podem apagar só cadastros de balcão (sem conta), ao juntar fichas duplicadas
       allow delete: if isAdmin() || (isStaff() && resource.data.get('uid', null) == null);
+    }
+
+    function validAvatar(a) {
+      return a == null || (a is string && a.matches('^[a-z-]{2,20}:[A-Za-z0-9_-]{1,40}$'));
+    }
+
+    // Ranking de leitores (nome curto + contagem de devoluções). Só quem está logado vê.
+    // A equipe conta e recalcula; cada leitor só escolhe a própria foto e se aparece ou não.
+    match /ranking/{id} {
+      allow read: if signedIn();
+      allow write: if isStaff();
+      allow create: if signedIn() && id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['avatar', 'hidden', 'name', 'pdfs', 'lastPdf', 'updatedAt'])
+        && selfRankingOk()
+        && (!('pdfs' in request.resource.data) || (request.resource.data.pdfs == 1 && newPdf(request.resource.data.lastPdf)));
+      allow update: if signedIn() && id == request.auth.uid
+        && changed().hasOnly(['avatar', 'hidden', 'name', 'pdfs', 'lastPdf', 'updatedAt'])
+        && selfRankingOk()
+        && (!changed().hasAny(['pdfs'])
+            || (request.resource.data.pdfs == resource.data.get('pdfs', 0) + 1 && newPdf(request.resource.data.lastPdf)));
+    }
+    function selfRankingOk() {
+      return validAvatar(request.resource.data.get('avatar', null))
+        && request.resource.data.get('hidden', false) is bool
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 40;
+    }
+    // PDF conta no ranking só uma vez por livro: o +1 só vale junto com o registro novo do download.
+    function newPdf(key) {
+      return key is string
+        && !exists(/databases/$(database)/documents/members/$(request.auth.uid)/downloads/$(key))
+        && existsAfter(/databases/$(database)/documents/members/$(request.auth.uid)/downloads/$(key));
+    }
+
+    match /members/{id}/downloads/{book} {
+      allow read: if isStaff() || (signedIn() && id == request.auth.uid);
+      // Não se apaga ("Tirar da lista" só esconde): baixar de novo não conta outra vez no ranking
+      allow create, update: if signedIn() && id == request.auth.uid;
+      allow delete: if false;
+    }
+    // Recalcular o ranking (equipe) lê os downloads de todos
+    match /{path=**}/downloads/{book} {
+      allow read: if isStaff();
+    }
+
+    // Livros em PDF marcados como impróprios: somem da página para todos.
+    // Qualquer leitor ativo marca (fica registrado quem); só a equipe libera de novo.
+    match /blockedBooks/{id} {
+      allow read: if true;
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['source', 'bookId', 'title', 'byId', 'byName', 'at'])
+        && request.resource.data.byId == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() <= 300;
+      allow update, delete: if isStaff();
     }
 
     // Entrar com e-mail numa conta criada por telefone. Id = sha256 do e-mail (minúsculo),

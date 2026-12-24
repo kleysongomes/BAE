@@ -162,7 +162,7 @@ function CheckoutPanel() {
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
       <Card className="h-fit p-5">
         <div className="flex items-start gap-3">
-          <Avatar name={member.name} className="size-12 text-sm" />
+          <Avatar name={member.name} avatar={member.avatar} className="size-12 text-sm" />
           <div className="min-w-0 flex-1">
             <Link to={`/admin/leitores/${member.id}`} className="font-semibold hover:text-brand-600">{member.name}</Link>
             <div className="text-sm text-slate-500">{fmtPhone(member.phone) || 'sem telefone'}</div>

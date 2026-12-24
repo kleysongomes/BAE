@@ -20,7 +20,7 @@ export function useDuplicatesOf(memberId: string | null | undefined): DuplicateP
 function PersonBox({ m, kind, stats }: { m: Member; kind: 'balcao' | 'conta'; stats?: { open: number } }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-pearl-200 bg-white p-3">
-      <Avatar name={m.name} />
+      <Avatar name={m.name} avatar={m.avatar} />
       <div className="min-w-0">
         <Link to={`/admin/leitores/${m.id}`} className="block truncate font-medium hover:text-brand-600">{m.name}</Link>
         <div className="truncate text-xs text-slate-500">{[fmtPhone(m.phone), m.email].filter(Boolean).join(' · ') || 'sem contato'}</div>
