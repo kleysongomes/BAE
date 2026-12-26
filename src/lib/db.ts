@@ -7,6 +7,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   increment,
   query,
@@ -59,6 +60,31 @@ export async function setFoundCover(titleId: string, url: string | null) {
 export const teamRef = doc(db, 'settings', 'equipe')
 
 /** A equipe define uma nova senha para o leitor (função do servidor em /api/definir-senha). */
+/** Chama uma função do servidor como o usuário logado. */
+async function callApi<T>(path: string, body: unknown, fallback: string): Promise<T> {
+  const token = await auth.currentUser?.getIdToken()
+  if (!token) throw new LibraryError('Entre novamente na sua conta.')
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  }).catch(() => null)
+  if (!r) throw new LibraryError('Sem conexão com o servidor.')
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string }
+  if (!r.ok) throw new LibraryError(j.error ?? fallback)
+  return j
+}
+
+/** Só administrador: exclui o cadastro e a conta de login (função do servidor /api/excluir-conta). */
+export function deleteMemberAccount(memberId: string) {
+  return callApi<{ authDeleted: boolean; loansKept: number }>('/api/excluir-conta', { memberId }, 'Não foi possível excluir o cadastro.')
+}
+
+/** Só administrador: apaga a conta de login que ficou sem cadastro, liberando o telefone. */
+export function freePhoneLogin(phone: string) {
+  return callApi<{ freed: string[] }>('/api/excluir-conta', { phone }, 'Não foi possível liberar o telefone.')
+}
+
 export async function staffSetPassword(uid: string, password: string) {
   const token = await auth.currentUser?.getIdToken()
   if (!token) throw new LibraryError('Entre novamente na sua conta.')
@@ -470,6 +496,16 @@ export async function createOwnMember(uid: string, name: string, email: string, 
     createdAt: now(),
     updatedAt: now(),
   } satisfies Omit<Member, 'id'>)
+}
+
+/**
+ * Conta de login sem cadastro (o cadastro foi apagado): a pessoa completa os dados de novo.
+ * Confere no servidor antes, para nunca sobrescrever um cadastro que exista.
+ */
+export async function completeOwnMember(uid: string, name: string, phone: string, loginPhone: string | null) {
+  const snap = await getDocFromServer(doc(col.members, uid))
+  if (snap.exists()) throw new LibraryError('Seu cadastro já existe. Recarregue a página.')
+  await createOwnMember(uid, name, '', phone, loginPhone)
 }
 
 // ───────────────────────── Empréstimos ─────────────────────────

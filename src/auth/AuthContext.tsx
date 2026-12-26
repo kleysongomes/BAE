@@ -53,6 +53,8 @@ interface AuthValue {
   loading: boolean
   isStaff: boolean
   isAdmin: boolean
+  /** Entrou, mas a conta não tem cadastro (apagado no banco): o site pede para completar. */
+  memberMissing: boolean
   staffRef: StaffRef | null
   /** Entra com telefone (padrão) ou e-mail. */
   signIn: (login: string, password: string) => Promise<void>
@@ -70,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // uid para o qual o perfil (members/{uid}) já foi carregado; evita a janela em que
   // o usuário já entrou mas o papel ainda não chegou
   const [memberFor, setMemberFor] = useState<string | null | undefined>(undefined)
+  // uid cuja conta o servidor confirmou NÃO ter cadastro (members/{uid} não existe)
+  const [missingFor, setMissingFor] = useState<string | null>(null)
 
   useEffect(() => onAuthStateChanged(auth, (u) => {
     setUser(u)
@@ -90,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       { includeMetadataChanges: true },
       (snap) => {
         setMember(snap.exists() ? ({ id: snap.id, ...snap.data() } as Member) : null)
+        if (!snap.metadata.fromCache) setMissingFor(snap.exists() ? null : user.uid)
         if (!snap.metadata.fromCache) {
           clearTimeout(fallback)
           setMemberFor(user.uid)
@@ -122,6 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: !authReady || memberLoading,
       isStaff,
       isAdmin: !!member && active && member.role === 'admin',
+      memberMissing: !!user && !member && missingFor === user.uid,
       staffRef: isStaff && member ? { id: member.id, name: member.name } : null,
       signIn: async (login, password) => {
         const emails = loginToAuthEmails(login)
@@ -150,7 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signOut: () => fbSignOut(auth),
     }
-  }, [user, member, authReady, memberFor])
+  }, [user, member, authReady, memberFor, missingFor])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

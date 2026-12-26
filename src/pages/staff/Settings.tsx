@@ -14,6 +14,7 @@ import { SynopsisBulk } from '../../components/SynopsisBulk'
 import { RankingRecalc } from '../../components/RankingRecalc'
 import { BlockedBooksAdmin } from '../../components/BlockedBooksAdmin'
 import { AvatarsForAll } from '../../components/AvatarsForAll'
+import { FreePhoneLogin } from '../../components/FreePhoneLogin'
 import { useNow } from '../../lib/hooks'
 import { DEFAULT_OPENING_HOURS, WEEKDAYS, fmtDeadline, pickupDeadline, returnDeadline, type OpeningSlot } from '../../lib/schedule'
 
@@ -91,6 +92,8 @@ function SettingsForm({ initial }: { initial: Settings }) {
         <RankingRecalc />
 
         <AvatarsForAll />
+
+        <FreePhoneLogin />
 
         <BlockedBooksAdmin />
 

@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { query, where } from 'firebase/firestore'
-import { ArrowLeft, KeyRound, Link2, MessageCircle, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, KeyRound, Link2, MessageCircle, ShieldCheck, Trash2 } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { useStaffData } from '../../lib/library'
 import { useQuery } from '../../lib/hooks'
-import { col, linkMemberToAccount, payFine, staffSetPassword, updateMember } from '../../lib/db'
+import { col, deleteMemberAccount, linkMemberToAccount, payFine, staffSetPassword, updateMember } from '../../lib/db'
 import { displayTitle, fmtDate, fmtMoney, fmtPhone, isOverdue, loanFine, matches, normalize, normalizePhone, pendingFine, whatsappLink } from '../../lib/format'
 import { ROLE_LABEL, type Loan, type Member, type MemberStatus, type Role } from '../../lib/types'
 import { Alert, Avatar, Badge, Button, Card, CodeTag, Empty, Field, LoanStatusBadge, Modal, Spinner } from '../../components/ui'
@@ -30,6 +30,7 @@ function MemberView({ member, loans, loadingLoans }: { member: Member; loans: Lo
   const [form, setForm] = useState({ name: member.name, phone: member.phone, email: member.email, notes: member.notes ?? '', status: member.status, role: (member.uid ? member.role : member.pendingRole ?? 'leitor') as Role })
   const [linking, setLinking] = useState(false)
   const [settingPassword, setSettingPassword] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   // Bibliotecário troca senha de leitor; administrador, de qualquer conta
   const canSetPassword = !!member.uid && member.id !== me?.id && (isAdmin || member.role === 'leitor')
   const [busy, setBusy] = useState(false)
@@ -129,7 +130,24 @@ function MemberView({ member, loans, loadingLoans }: { member: Member; loans: Lo
             )}
             <Button type="submit" className="w-full" loading={busy}>Salvar</Button>
           </form>
+          {isAdmin && member.id !== me?.id && (
+            <div className="mt-5 border-t border-pearl-200 pt-4">
+              <Button type="button" variant="ghost" size="sm" className="w-full text-red-600 hover:bg-red-50" icon={<Trash2 className="size-3.5" />} onClick={() => setDeleting(true)}>
+                Excluir cadastro
+              </Button>
+            </div>
+          )}
         </Card>
+
+        <DeleteMemberModal
+          open={deleting}
+          onClose={() => setDeleting(false)}
+          member={member}
+          openLoans={loans.filter((l) => ['solicitado', 'separado', 'emprestado'].includes(l.status)).length}
+          unpaidFines={loans.filter((l) => l.status === 'devolvido' && !l.finePaid).length}
+          totalLoans={loans.length}
+          onDeleted={() => navigate('/admin/leitores', { replace: true })}
+        />
 
         <LinkAccountModal open={linking} onClose={() => setLinking(false)} member={member} />
         <SetPasswordModal open={settingPassword} onClose={() => setSettingPassword(false)} member={member} />
@@ -309,6 +327,69 @@ function SetPasswordModal({ open, onClose, member }: { open: boolean; onClose: (
           <p className="text-xs text-slate-400">Última troca pela equipe: {fmtDate(member.passwordSetAt)}, por {member.passwordSetBy.name}.</p>
         )}
       </form>
+    </Modal>
+  )
+}
+
+/** Só administrador: exclui o cadastro e a conta de login da pessoa. */
+function DeleteMemberModal({ open, onClose, member, openLoans, unpaidFines, totalLoans, onDeleted }: {
+  open: boolean
+  onClose: () => void
+  member: Member
+  openLoans: number
+  unpaidFines: number
+  totalLoans: number
+  onDeleted: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  const blocked = openLoans > 0 || unpaidFines > 0
+
+  const run = async () => {
+    setBusy(true)
+    try {
+      await deleteMemberAccount(member.id)
+      toast.success(`Cadastro de ${member.name.split(' ')[0]} excluído.`)
+      onClose()
+      onDeleted()
+    } catch (e) {
+      toast.fail(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Excluir cadastro"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button variant="danger" loading={busy} disabled={blocked} onClick={run}>Excluir de vez</Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm text-slate-600">
+        <p>
+          Excluir <strong>{member.name}</strong>
+          {member.uid ? ' apaga o cadastro e a conta de login do site (o telefone fica livre para um novo cadastro).' : ' apaga este cadastro de balcão.'}
+          {' '}Também saem o registro no ranking e os livros em PDF baixados. Não dá para desfazer.
+        </p>
+        {totalLoans > 0 && !blocked && (
+          <p>O histórico de {totalLoans} empréstimo(s) continua registrado, com o nome da pessoa.</p>
+        )}
+        {blocked && (
+          <Alert tone="red">
+            Não dá para excluir agora:
+            {openLoans > 0 && <> {openLoans} pedido(s) ou empréstimo(s) em andamento.</>}
+            {unpaidFines > 0 && <> {unpaidFines} multa(s) pendente(s).</>}
+            {' '}Resolva isso antes.
+          </Alert>
+        )}
+        {member.role !== 'leitor' && <Alert tone="gold">Esta pessoa é da equipe ({ROLE_LABEL[member.role]}).</Alert>}
+      </div>
     </Modal>
   )
 }

@@ -25,6 +25,7 @@ import { USING_EMULATORS } from '../lib/firebase'
 import { Avatar, Spinner, cx } from './ui'
 import { useOpeningShort } from './schedule'
 import { PropagandaBanner } from './Propaganda'
+import { CompleteProfile } from './CompleteProfile'
 
 export function Logo({ compact, light }: { compact?: boolean; light?: boolean }) {
   return (
@@ -51,7 +52,7 @@ function DevBanner() {
 
 /** Layout público / do leitor. */
 export function ReaderLayout() {
-  const { user, member, isStaff } = useAuth()
+  const { user, member, isStaff, memberMissing } = useAuth()
   const signOutToHome = useSignOutToHome()
   const [open, setOpen] = useState(false)
   const link = ({ isActive }: { isActive: boolean }) =>
@@ -120,7 +121,7 @@ export function ReaderLayout() {
         )}
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:py-8">
-        <Outlet />
+        {memberMissing ? <CompleteProfile /> : <Outlet />}
       </main>
       <footer className="no-print border-t border-pearl-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row">
