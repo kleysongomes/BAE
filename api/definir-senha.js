@@ -17,7 +17,17 @@ function adminApp() {
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST) return initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'demo-bae' })
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT
   if (!raw) throw new HttpError(503, 'Servidor sem a credencial do Firebase (FIREBASE_SERVICE_ACCOUNT). Avise o administrador do sistema.')
-  return initializeApp({ credential: cert(JSON.parse(raw)) })
+  let account
+  try {
+    account = JSON.parse(raw)
+  } catch {
+    // Não repassa a mensagem do JSON.parse: ela pode conter um pedaço da chave
+    throw new HttpError(503, 'A credencial FIREBASE_SERVICE_ACCOUNT da Vercel não é um JSON válido. Cole de novo o arquivo inteiro da conta de serviço.')
+  }
+  if (account.project_id && account.project_id !== 'bae-biblioteca') {
+    throw new HttpError(503, `A credencial FIREBASE_SERVICE_ACCOUNT é do projeto "${account.project_id}", não do bae-biblioteca.`)
+  }
+  return initializeApp({ credential: cert(account) })
 }
 
 class HttpError extends Error {
@@ -64,7 +74,9 @@ async function setPassword(authorization, body) {
   } catch (e) {
     if (e instanceof HttpError) return { status: e.status, json: { error: e.message } }
     console.error('definir-senha', e)
-    return { status: 500, json: { error: 'Não foi possível trocar a senha agora. Tente de novo.' } }
+    const code = e?.errorInfo?.code ?? e?.code ?? ''
+    const msg = String(e?.errorInfo?.message ?? e?.message ?? '').replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '[chave]').slice(0, 220)
+    return { status: 500, json: { error: `Não foi possível trocar a senha (${[code, msg].filter(Boolean).join(' · ') || 'erro desconhecido'}).` } }
   }
 }
 

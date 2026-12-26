@@ -23,7 +23,17 @@ function adminApp() {
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST) return initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'demo-bae' })
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT
   if (!raw) throw new HttpError(503, 'Servidor sem a credencial do Firebase (FIREBASE_SERVICE_ACCOUNT). Avise o administrador do sistema.')
-  return initializeApp({ credential: cert(JSON.parse(raw)) })
+  let account
+  try {
+    account = JSON.parse(raw)
+  } catch {
+    // Não repassa a mensagem do JSON.parse: ela pode conter um pedaço da chave
+    throw new HttpError(503, 'A credencial FIREBASE_SERVICE_ACCOUNT da Vercel não é um JSON válido. Cole de novo o arquivo inteiro da conta de serviço.')
+  }
+  if (account.project_id && account.project_id !== 'bae-biblioteca') {
+    throw new HttpError(503, `A credencial FIREBASE_SERVICE_ACCOUNT é do projeto "${account.project_id}", não do bae-biblioteca.`)
+  }
+  return initializeApp({ credential: cert(account) })
 }
 
 class HttpError extends Error {
@@ -31,6 +41,16 @@ class HttpError extends Error {
     super(message)
     this.status = status
   }
+}
+
+/** Motivo do erro para mostrar à equipe (código e mensagem do Firebase; nunca a credencial). */
+function describe(e) {
+  const code = e?.errorInfo?.code ?? e?.code ?? ''
+  const msg = String(e?.errorInfo?.message ?? e?.message ?? e ?? '').replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '[chave]').slice(0, 220)
+  if (/insufficient-permission|PERMISSION_DENIED|7 PERMISSION_DENIED/i.test(`${code} ${msg}`)) {
+    return `a conta de serviço da Vercel não tem permissão (${code || 'PERMISSION_DENIED'}). Ela precisa ser a "firebase-adminsdk" do projeto bae-biblioteca.`
+  }
+  return [code, msg].filter(Boolean).join(' · ') || 'erro desconhecido'
 }
 
 /** Mesmas regras do site (src/lib/format.ts): só dígitos, sem +55, celular com ou sem o 9. */
@@ -135,7 +155,7 @@ async function handle(authorization, body) {
   } catch (e) {
     if (e instanceof HttpError) return { status: e.status, json: { error: e.message } }
     console.error('excluir-conta', e)
-    return { status: 500, json: { error: 'Não foi possível concluir agora. Tente de novo.' } }
+    return { status: 500, json: { error: `Erro no servidor: ${describe(e)}` } }
   }
 }
 
