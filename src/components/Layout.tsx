@@ -29,13 +29,13 @@ import { useOpeningShort } from './schedule'
 import { PropagandaBanner } from './Propaganda'
 import { CompleteProfile } from './CompleteProfile'
 
-export function Logo({ compact, light }: { compact?: boolean; light?: boolean }) {
+export function Logo({ compact, light, responsive }: { compact?: boolean; light?: boolean; responsive?: boolean }) {
   return (
     <Link to="/" className="flex items-center gap-3">
       <img src="/logo-simbolo.png" alt="" className={compact ? 'h-8' : 'h-10'} />
       <div className="leading-tight">
         <div className={cx('font-serif text-lg font-bold tracking-wide', light ? 'text-white' : 'text-brand-600')}>BAE</div>
-        <div className={cx('text-[0.65rem] font-medium tracking-wider uppercase', light ? 'text-brand-100' : 'text-slate-500')}>
+        <div className={cx('text-[0.65rem] font-medium tracking-wider uppercase', light ? 'text-brand-100' : 'text-slate-500', responsive && 'sm:whitespace-nowrap lg:hidden xl:block')}>
           Biblioteca Adventista da Esperança
         </div>
       </div>
@@ -58,33 +58,33 @@ export function ReaderLayout() {
   const signOutToHome = useSignOutToHome()
   const [open, setOpen] = useState(false)
   const link = ({ isActive }: { isActive: boolean }) =>
-    cx('rounded-lg px-3 py-2 text-sm font-medium transition', isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:text-brand-600')
+    cx('rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition', isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:text-brand-600')
 
   return (
     <div className="flex min-h-screen flex-col">
       <DevBanner />
       <header className="no-print sticky top-0 z-30 border-b border-pearl-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Logo />
-          <nav className="hidden items-center gap-1 md:flex">
+          <Logo responsive />
+          <nav className="hidden items-center gap-1 lg:flex">
             <NavLink to="/" end className={link}>Catálogo</NavLink>
             <NavLink to="/livros-pdf" className={link}>Livros em PDF</NavLink>
             {user && <NavLink to="/minha-conta" className={link}>Meus livros</NavLink>}
             {user && <NavLink to="/ranking" className={link}>Ranking</NavLink>}
             {isStaff && (
-              <Link to="/admin" className="ml-2 rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600">
+              <Link to="/admin" className="ml-2 rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium whitespace-nowrap text-white hover:bg-brand-600">
                 Área do bibliotecário
               </Link>
             )}
           </nav>
-          <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <div className="flex shrink-0 items-center gap-2">
             {user && <WishlistLink />}
-            <div className="hidden items-center gap-2 md:flex">
+            <div className="hidden items-center gap-2 lg:flex">
               {user ? (
                 <>
-                  <Link to="/perfil" className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-pearl-100">
+                  <Link to="/perfil" title="Meu perfil" className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-pearl-100">
                     <Avatar name={member?.name ?? user.email ?? ''} avatar={member?.avatar} className="size-8" />
-                    <span className="hidden max-w-[10rem] truncate text-sm font-medium lg:inline">{member?.name.split(' ')[0]}</span>
+                    <span className={cx('max-w-[8rem] truncate text-sm font-medium', isStaff && 'sr-only')}>{member?.name.split(' ')[0]}</span>
                   </Link>
                   <button onClick={signOutToHome} className="rounded-lg p-2 text-slate-500 hover:bg-pearl-100" title="Sair">
                     <LogOut className="size-4" />
@@ -99,13 +99,13 @@ export function ReaderLayout() {
                 </>
               )}
             </div>
-            <button className="rounded-lg p-2 md:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
+            <button className="rounded-lg p-2 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
               {open ? <X /> : <Menu />}
             </button>
           </div>
         </div>
         {open && (
-          <div className="border-t border-pearl-200 px-4 py-3 md:hidden" onClick={() => setOpen(false)}>
+          <div className="border-t border-pearl-200 px-4 py-3 lg:hidden" onClick={() => setOpen(false)}>
             <nav className="flex flex-col gap-1">
               <NavLink to="/" end className={link}>Catálogo</NavLink>
               <NavLink to="/livros-pdf" className={link}>Livros em PDF</NavLink>
