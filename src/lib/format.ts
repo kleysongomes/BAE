@@ -1,5 +1,5 @@
 import { Timestamp } from 'firebase/firestore'
-import type { Loan } from './types'
+import type { Loan, MemberStatus } from './types'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -93,6 +93,23 @@ export function loanPendency(loans: Loan[], now = new Date()): string {
     overdue > 0 && `${overdue} ${overdue === 1 ? 'livro' : 'livros'} em atraso`,
     fines > 0 && `multa pendente de ${fmtMoney(fines)}`,
   ].filter(Boolean).join(' e ')
+}
+
+/** Livros que contam no limite do leitor: com ele ou separados para retirada. */
+export function heldLoans(loans: Loan[]): Loan[] {
+  return loans.filter((l) => l.status === 'emprestado' || l.status === 'separado')
+}
+
+/**
+ * Motivo pelo qual a equipe não pode emprestar ao leitor: cadastro bloqueado, pendências ou,
+ * se `maxLoans` for informado, limite de livros atingido. Devolve '' se puder emprestar.
+ */
+export function borrowBlock(memberStatus: MemberStatus | undefined, loans: Loan[], maxLoans = Infinity, now = new Date()): string {
+  return [
+    memberStatus === 'bloqueado' && 'cadastro bloqueado',
+    loanPendency(loans, now),
+    heldLoans(loans).length >= maxLoans && `limite de ${maxLoans} livros atingido`,
+  ].filter(Boolean).join('; ')
 }
 
 /** "multa de R$ 2,50 paga na renovação", ou '' se o livro não foi renovado com atraso. */

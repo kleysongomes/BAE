@@ -20,7 +20,7 @@ Sistema web da biblioteca da IASD Cidade da Esperança: catálogo online, pedido
 
 **Ciclo do empréstimo:** pedido pelo site → *aguardando aprovação* → bibliotecário aprova e reserva um exemplar → *pronto para retirada* → entregue no balcão → *emprestado* → devolvido (a multa é calculada sozinha: R$ 0,25 por dia de atraso, configurável). O balcão também pode emprestar direto, sem pedido prévio.
 
-**Bloqueio por pendências:** quem tem livro em atraso ou multa não paga (de qualquer valor) não consegue pedir livro pelo site, e a equipe não consegue aprovar o pedido, entregar a reserva nem emprestar no balcão. O bloqueio é automático e sai sozinho assim que o livro é devolvido e a multa é recebida ou isentada. O limite de livros por leitor fica em **Configurações → Máx. livros por leitor**: no site ele impede o pedido; no balcão, só avisa.
+**Bloqueio de empréstimos:** quem tem livro em atraso, multa não paga (de qualquer valor) ou cadastro marcado como *Bloqueado* não consegue pedir livro pelo site, e a equipe não consegue aprovar o pedido, entregar a reserva nem emprestar no balcão. O bloqueio por atraso ou multa é automático e sai sozinho assim que o livro é devolvido e a multa é recebida ou isentada. O limite de livros por leitor fica em **Configurações → Máx. livros por leitor** e vale no site, na aprovação e no balcão (reservas separadas contam).
 
 **Renovação de livro atrasado:** é permitida dentro do limite de renovações (padrão: uma). Como o novo prazo zera a multa, o sistema avisa o bibliotecário, que combina com o leitor e escolhe **Multa paga, renovar** ou **Perdoar multa e renovar**. A decisão fica registrada no empréstimo.
 
