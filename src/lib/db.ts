@@ -22,7 +22,7 @@ import {
 import { auth, db } from './firebase'
 import { formatNewCode, normalizeCode } from './codes'
 import { pickupDeadline, returnDeadline } from './schedule'
-import { cleanName, fmtPhone, lateDays, loanPendency, normalize, round2, toDate } from './format'
+import { cleanName, fmtPhone, lateDays, loanFine, loanPendency, normalize, round2, toDate } from './format'
 import { ROLE_LABEL } from './types'
 import { randomAvatar } from './avatars'
 import type { Acervo, Copy, CopyStatus, Loan, Member, Role, Settings, Shelf, Title } from './types'
@@ -760,11 +760,17 @@ async function countForRanking(loan: Loan) {
   }
 }
 
-export async function renewLoan(loan: Loan, settings: Settings, staff: StaffRef) {
+/**
+ * Renova o empréstimo. Com atraso, o novo prazo zera a multa: por isso é preciso informar
+ * o que o bibliotecário decidiu (`lateFine`), e o valor fica registrado no empréstimo.
+ */
+export async function renewLoan(loan: Loan, settings: Settings, staff: StaffRef, lateFine?: 'paga' | 'perdoada') {
   if (loan.status !== 'emprestado') throw new LibraryError('Só é possível renovar empréstimos em andamento.')
   if (loan.renewals >= settings.maxRenewals) {
     throw new LibraryError(`Limite de ${settings.maxRenewals} renovação(ões) atingido.`)
   }
+  const fine = loanFine(loan)
+  if (fine > 0 && !lateFine) throw new LibraryError('Livro em atraso: informe se a multa foi paga ou perdoada antes de renovar.')
   const base = new Date()
   const due = toDate(loan.dueDate)
   // Renova a partir de hoje ou do vencimento, o que for maior (não prejudica quem renova adiantado)
@@ -773,6 +779,7 @@ export async function renewLoan(loan: Loan, settings: Settings, staff: StaffRef)
     dueDate: Timestamp.fromDate(returnDeadline(from, settings.loanDays, settings.openingHours)),
     renewals: loan.renewals + 1,
     lastRenewedBy: staff.name,
+    ...(fine > 0 ? { renewalFine: { amount: fine, paid: lateFine === 'paga', byName: staff.name, at: now() } } : {}),
     updatedAt: now(),
   })
 }

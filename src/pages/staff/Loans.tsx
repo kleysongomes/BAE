@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { limit, orderBy, query } from 'firebase/firestore'
-import { ArrowLeftRight, RotateCw, Search, Undo2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, RotateCw, Search, Undo2 } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { useLibrary, useStaffData } from '../../lib/library'
 import { useNow, useQuery } from '../../lib/hooks'
 import { col, payFine, renewLoan, returnCopy, waiveFine } from '../../lib/db'
-import { displayTitle, fmtDate, fmtMoney, isOverdue, lateDays, loanFine, matches, pendingFine, relativeDue, toDate } from '../../lib/format'
+import { displayTitle, fmtDate, fmtMoney, isOverdue, lateDays, loanFine, matches, pendingFine, relativeDue, renewalFineText, toDate } from '../../lib/format'
 import type { Loan } from '../../lib/types'
-import { Badge, Button, Card, CodeTag, Empty, LoanStatusBadge, PageHeader, Spinner, Tabs } from '../../components/ui'
+import { Alert, Badge, Button, Card, CodeTag, Empty, LoanStatusBadge, Modal, PageHeader, Spinner, Tabs } from '../../components/ui'
 import { WhatsAppButton } from '../../components/staff'
 import { useToast } from '../../components/toast'
 
@@ -24,6 +24,7 @@ export default function Loans() {
   const toast = useToast()
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState('')
+  const [renewing, setRenewing] = useState<Loan | null>(null)
   const history = useQuery<Loan>(f === 'historico' ? query(col.loans, orderBy('requestedAt', 'desc'), limit(300)) : null, [f])
 
   const borrowed = useMemo(() => openLoans.filter((l) => l.status === 'emprestado'), [openLoans])
@@ -47,6 +48,12 @@ export default function Loans() {
     } finally {
       setBusy('')
     }
+  }
+
+  const renew = async (l: Loan, lateFine?: 'paga' | 'perdoada') => {
+    if (!staffRef) return
+    await run(l.id + 'r', () => renewLoan(l, settings, staffRef, lateFine), lateFine ? `Empréstimo renovado. Multa ${lateFine}.` : 'Empréstimo renovado.')
+    setRenewing(null)
   }
 
   const totalFines = withFines.reduce((s, l) => s + pendingFine(l, now), 0)
@@ -110,6 +117,7 @@ export default function Loans() {
                         {fmtDate(l.dueDate)}
                         {l.status === 'emprestado' && <div className={od ? 'text-xs font-semibold text-red-600' : 'text-xs text-slate-500'}>{relativeDue(l.dueDate, now)}</div>}
                         {l.renewals > 0 && <Badge className="mt-0.5">renovado {l.renewals}x</Badge>}
+                        {l.renewalFine && <div className="text-xs whitespace-normal text-slate-500">{renewalFineText(l)}</div>}
                       </td>
                       {(f === 'historico' || f === 'multas') && (
                         <td className="whitespace-nowrap">
@@ -141,7 +149,7 @@ export default function Loans() {
                           {l.status === 'emprestado' && <WhatsAppButton loan={l} />}
                           {l.status === 'emprestado' && l.renewals < settings.maxRenewals && (
                             <Button size="sm" variant="outline" icon={<RotateCw className="size-3.5" />} loading={busy === l.id + 'r'}
-                              onClick={() => staffRef && void run(l.id + 'r', () => renewLoan(l, settings, staffRef), 'Empréstimo renovado.')}>
+                              onClick={() => (fine > 0 ? setRenewing(l) : void renew(l))}>
                               Renovar
                             </Button>
                           )}
@@ -173,7 +181,45 @@ export default function Loans() {
           </div>
         )}
       </Card>
-      {f === 'multas' && <p className="mt-3 text-xs text-slate-500">Multas de livros ainda não devolvidos continuam crescendo e só podem ser recebidas na devolução.</p>}
+      {f === 'multas' && <p className="mt-3 text-xs text-slate-500">Multas de livros ainda não devolvidos continuam crescendo e só podem ser recebidas na devolução ou na renovação.</p>}
+      <LateRenewModal loan={renewing} busy={!!busy} onClose={() => setRenewing(null)} onRenew={renew} />
     </div>
+  )
+}
+
+/** Renovar um livro atrasado zera a multa: o bibliotecário combina com o leitor e decide. */
+function LateRenewModal({ loan, busy, onClose, onRenew }: {
+  loan: Loan | null
+  busy: boolean
+  onClose: () => void
+  onRenew: (l: Loan, lateFine: 'paga' | 'perdoada') => Promise<void>
+}) {
+  return (
+    <Modal
+      open={!!loan}
+      onClose={onClose}
+      title="Renovar livro em atraso"
+      footer={loan && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Não renovar</Button>
+          <Button variant="outline" onClick={() => void onRenew(loan, 'perdoada')} disabled={busy}>Perdoar multa e renovar</Button>
+          <Button variant="success" onClick={() => void onRenew(loan, 'paga')} disabled={busy}>Multa paga, renovar</Button>
+        </div>
+      )}
+    >
+      {loan && (
+        <>
+          <p className="text-slate-700">
+            <strong>{loan.memberName}</strong> está com <strong>{displayTitle(loan.titleName)}</strong> há {lateDays(loan)} dia(s) em atraso.
+          </p>
+          <div className="mt-3">
+            <Alert tone="gold" icon={<AlertTriangle className="size-4" />}>
+              Ao renovar, a multa de <strong>{fmtMoney(loanFine(loan))}</strong> será zerada. Se possível, combine antes com o leitor se ele vai pagar.
+            </Alert>
+          </div>
+          <p className="mt-3 text-sm text-slate-600">A decisão fica registrada no empréstimo, com o seu nome.</p>
+        </>
+      )}
+    </Modal>
   )
 }

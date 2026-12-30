@@ -95,6 +95,12 @@ export function loanPendency(loans: Loan[], now = new Date()): string {
   ].filter(Boolean).join(' e ')
 }
 
+/** "multa de R$ 2,50 paga na renovação", ou '' se o livro não foi renovado com atraso. */
+export function renewalFineText(loan: Loan): string {
+  const r = loan.renewalFine
+  return r ? `multa de ${fmtMoney(r.amount)} ${r.paid ? 'paga' : 'perdoada'} na renovação` : ''
+}
+
 export const round2 = (v: number) => Math.round(v * 100) / 100
 
 /** Normaliza texto para busca: minúsculas, sem acentos, espaços simples. */
