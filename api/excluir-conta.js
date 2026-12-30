@@ -69,11 +69,13 @@ async function cleanupAccount(db, id, uid) {
   const batch = db.batch()
   batch.delete(db.doc(`ranking/${id}`))
   if (uid && uid !== id) batch.delete(db.doc(`ranking/${uid}`))
-  const [downloads, aliases] = await Promise.all([
+  const [downloads, wishlist, aliases] = await Promise.all([
     db.collection(`members/${id}/downloads`).get(),
+    db.collection(`members/${id}/wishlist`).get(),
     uid ? db.collection('loginAliases').where('uid', '==', uid).get() : Promise.resolve({ docs: [] }),
   ])
   downloads.docs.forEach((d) => batch.delete(d.ref))
+  wishlist.docs.forEach((d) => batch.delete(d.ref))
   aliases.docs.forEach((d) => batch.delete(d.ref))
   await batch.commit()
 }

@@ -118,6 +118,14 @@ service cloud.firestore {
       allow create, update: if signedIn() && id == request.auth.uid;
       allow delete: if false;
     }
+    match /members/{id}/wishlist/{titleId} {
+      allow read, delete: if signedIn() && id == request.auth.uid;
+      allow create, update: if signedIn() && id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at is timestamp
+        && exists(/databases/$(database)/documents/titles/$(titleId));
+    }
+
     // Recalcular o ranking (equipe) lê os downloads de todos
     match /{path=**}/downloads/{book} {
       allow read: if isStaff();

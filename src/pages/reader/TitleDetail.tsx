@@ -11,6 +11,7 @@ import type { Copy, Loan } from '../../lib/types'
 import { AcervoBadge, Alert, Badge, BookCover, Button, Card, CodeTag, CopyStatusBadge, Empty, Field, Modal, Spinner } from '../../components/ui'
 import { useToast } from '../../components/toast'
 import { OpeningHours } from '../../components/schedule'
+import { WishlistButton } from '../../components/WishlistButton'
 
 export default function TitleDetail() {
   const { id = '' } = useParams()
@@ -101,6 +102,7 @@ export default function TitleDetail() {
                 <Button size="lg" variant="gold" icon={<BookPlus className="size-5" />}>Entre para solicitar</Button>
               </Link>
             )}
+            <WishlistButton title={title} />
             <a href={googleUrl(title.title, title.author)} target="_blank" rel="noopener noreferrer">
               <Button size="lg" variant="outline" icon={<ExternalLink className="size-4" />}>Saber mais no Google</Button>
             </a>
