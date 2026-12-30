@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router'
 import {
   BookOpen,
   ClipboardList,
+  Heart,
   LayoutDashboard,
   BookPlus,
   Library,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react'
 import { useAuth, useSignOutToHome } from '../auth/AuthContext'
 import { useStaffData } from '../lib/library'
+import { useWishlist } from '../lib/wishlist'
 import { isOverdue } from '../lib/format'
 import { USING_EMULATORS } from '../lib/firebase'
 import { Avatar, Spinner, cx } from './ui'
@@ -75,29 +77,32 @@ export function ReaderLayout() {
               </Link>
             )}
           </nav>
-          <div className="hidden items-center gap-2 md:flex">
-            {user ? (
-              <>
-                <Link to="/perfil" className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-pearl-100">
-                  <Avatar name={member?.name ?? user.email ?? ''} avatar={member?.avatar} className="size-8" />
-                  <span className="max-w-[10rem] truncate text-sm font-medium">{member?.name.split(' ')[0]}</span>
-                </Link>
-                <button onClick={signOutToHome} className="rounded-lg p-2 text-slate-500 hover:bg-pearl-100" title="Sair">
-                  <LogOut className="size-4" />
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/entrar" className="rounded-lg px-3 py-2 text-sm font-medium text-brand-600 hover:bg-brand-50">Entrar</Link>
-                <Link to="/cadastro" className="rounded-lg bg-gold-400 px-3 py-2 text-sm font-semibold text-brand-900 hover:bg-gold-300">
-                  Criar conta
-                </Link>
-              </>
-            )}
+          <div className="ml-auto flex items-center gap-2 md:ml-0">
+            {user && <WishlistLink />}
+            <div className="hidden items-center gap-2 md:flex">
+              {user ? (
+                <>
+                  <Link to="/perfil" className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-pearl-100">
+                    <Avatar name={member?.name ?? user.email ?? ''} avatar={member?.avatar} className="size-8" />
+                    <span className="hidden max-w-[10rem] truncate text-sm font-medium lg:inline">{member?.name.split(' ')[0]}</span>
+                  </Link>
+                  <button onClick={signOutToHome} className="rounded-lg p-2 text-slate-500 hover:bg-pearl-100" title="Sair">
+                    <LogOut className="size-4" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link to="/entrar" className="rounded-lg px-3 py-2 text-sm font-medium text-brand-600 hover:bg-brand-50">Entrar</Link>
+                  <Link to="/cadastro" className="rounded-lg bg-gold-400 px-3 py-2 text-sm font-semibold text-brand-900 hover:bg-gold-300">
+                    Criar conta
+                  </Link>
+                </>
+              )}
+            </div>
+            <button className="rounded-lg p-2 md:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
+              {open ? <X /> : <Menu />}
+            </button>
           </div>
-          <button className="rounded-lg p-2 md:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
-            {open ? <X /> : <Menu />}
-          </button>
         </div>
         {open && (
           <div className="border-t border-pearl-200 px-4 py-3 md:hidden" onClick={() => setOpen(false)}>
@@ -105,6 +110,7 @@ export function ReaderLayout() {
               <NavLink to="/" end className={link}>Catálogo</NavLink>
               <NavLink to="/livros-pdf" className={link}>Livros em PDF</NavLink>
               {user && <NavLink to="/minha-conta" className={link}>Meus livros</NavLink>}
+              {user && <NavLink to="/lista-de-desejos" className={link}>Lista de desejos</NavLink>}
               {user && <NavLink to="/ranking" className={link}>Ranking</NavLink>}
               {user && <NavLink to="/perfil" className={link}>Meu perfil</NavLink>}
               {isStaff && <NavLink to="/admin" className={link}>Área do bibliotecário</NavLink>}
@@ -132,6 +138,24 @@ export function ReaderLayout() {
       </footer>
       <PropagandaBanner />
     </div>
+  )
+}
+
+function WishlistLink() {
+  const { titles } = useWishlist()
+  const count = titles.length
+  return (
+    <NavLink
+      to="/lista-de-desejos"
+      title="Lista de desejos"
+      aria-label={`Lista de desejos (${count} ${count === 1 ? 'livro' : 'livros'})`}
+      className={({ isActive }) => cx('relative rounded-lg p-2 transition', isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-pearl-100')}
+    >
+      <Heart className="size-5" />
+      {count > 0 && (
+        <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-gold-400 px-1 text-center text-[0.65rem] leading-4 font-bold text-brand-900">{count}</span>
+      )}
+    </NavLink>
   )
 }
 

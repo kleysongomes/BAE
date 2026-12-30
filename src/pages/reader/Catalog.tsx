@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { BookOpen, Search, SearchX } from 'lucide-react'
 import { useLibrary } from '../../lib/library'
 import { useDebounced } from '../../lib/hooks'
 import { displayTitle, matches } from '../../lib/format'
 import { findCopyByCode } from '../../lib/db'
 import { normalizeCode } from '../../lib/codes'
-import { Badge, BookCover, Empty, Pagination, Spinner, cx, paginate } from '../../components/ui'
+import { TitleCard } from '../../components/TitleCard'
+import { Empty, Pagination, Spinner, cx, paginate } from '../../components/ui'
 import { useToast } from '../../components/toast'
 
 const PAGE_SIZE = 24
@@ -140,21 +141,7 @@ export default function Catalog() {
           </p>
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {pg.items.map((t) => (
-              <Link key={t.id} to={`/livro/${t.id}`} className="group">
-                <BookCover title={t.title} author={t.author} url={t.coverUrl} className="w-full transition group-hover:-translate-y-1 group-hover:shadow-xl" />
-                <div className="mt-2">
-                  <div className="line-clamp-2 text-[0.95rem] leading-snug font-semibold text-slate-800 group-hover:text-brand-600">{displayTitle(t.title)}</div>
-                  {t.author && <div className="truncate text-sm text-slate-500">{t.author}</div>}
-                  <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    {t.available > 0 ? (
-                      <Badge tone="green">{t.available} {t.available > 1 ? 'disponíveis' : 'disponível'}</Badge>
-                    ) : (
-                      <Badge tone="slate">Indisponível</Badge>
-                    )}
-                    {t.total > 1 && <span className="text-xs text-slate-500">{t.total} volumes</span>}
-                  </div>
-                </div>
-              </Link>
+              <TitleCard key={t.id} title={t} />
             ))}
           </div>
           <Pagination {...pg} onChange={goToPage} noun="títulos" />
