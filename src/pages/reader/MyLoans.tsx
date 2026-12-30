@@ -59,7 +59,14 @@ export default function MyLoans() {
       {overdueCount > 0 && (
         <div className="mb-4">
           <Alert tone="red" icon={<AlarmClock className="size-4" />}>
-            Você tem {overdueCount} livro(s) em atraso. Devolva o quanto antes — a multa é de {fmtMoney(settings.finePerDay)} por dia.
+            Você tem {overdueCount} livro(s) em atraso. Devolva o quanto antes — a multa é de {fmtMoney(settings.finePerDay)} por dia. Até regularizar, você não pode pedir outro livro.
+          </Alert>
+        </div>
+      )}
+      {overdueCount === 0 && g.fines > 0 && (
+        <div className="mb-4">
+          <Alert tone="red" icon={<CircleDollarSign className="size-4" />}>
+            Você tem multa pendente de {fmtMoney(g.fines)}. Pague na biblioteca para poder pedir outro livro.
           </Alert>
         </div>
       )}

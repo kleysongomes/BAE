@@ -188,6 +188,7 @@ export interface Loan {
   returnedAt?: Timestamp | null
   closedAt?: Timestamp | null
   renewals: number
+  renewalFine?: { amount: number; paid: boolean; byName: string; at: Timestamp }
   finePerDay: number
   fineAmount: number
   finePaid: boolean

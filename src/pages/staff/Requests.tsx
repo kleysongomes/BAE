@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useLibrary, useStaffData } from '../../lib/library'
 import { useNow, useQuery } from '../../lib/hooks'
 import { approveRequest, cancelLoanByStaff, col, rejectRequest } from '../../lib/db'
-import { displayTitle, fmtDateTime, fmtPhone, toDate } from '../../lib/format'
+import { borrowBlock, displayTitle, fmtDateTime, fmtPhone, toDate } from '../../lib/format'
 import type { Copy, Loan } from '../../lib/types'
 import { Badge, Button, Card, CodeTag, Empty, Field, Modal, PageHeader, Tabs } from '../../components/ui'
 import { WhatsAppButton } from '../../components/staff'
@@ -16,14 +16,19 @@ import { fmtDeadline, pickupDeadline } from '../../lib/schedule'
 type Tab = 'pendentes' | 'separados'
 
 export default function Requests() {
-  const { openLoans } = useStaffData()
-  const { titlesById } = useLibrary()
+  const { openLoans, unpaidLoans, membersById } = useStaffData()
+  const { titlesById, settings } = useLibrary()
   const [tab, setTab] = useState<Tab>('pendentes')
   const [approving, setApproving] = useState<Loan | null>(null)
   const [refusing, setRefusing] = useState<{ loan: Loan; kind: 'recusar' | 'cancelar' } | null>(null)
 
   const pending = useMemo(() => openLoans.filter((l) => l.status === 'solicitado').sort((a, b) => a.requestedAt.toMillis() - b.requestedAt.toMillis()), [openLoans])
   const ready = useMemo(() => openLoans.filter((l) => l.status === 'separado').sort((a, b) => (toDate(a.pickupBy)?.getTime() ?? 0) - (toDate(b.pickupBy)?.getTime() ?? 0)), [openLoans])
+  const blocks = useMemo(() => {
+    const byMember = new Map<string, Loan[]>()
+    for (const l of [...openLoans, ...unpaidLoans]) byMember.set(l.memberId, [...(byMember.get(l.memberId) ?? []), l])
+    return new Map([...byMember].map(([id, loans]) => [id, borrowBlock(membersById.get(id)?.status, loans, settings.maxActiveLoans)]))
+  }, [openLoans, unpaidLoans, membersById, settings.maxActiveLoans])
   const list = tab === 'pendentes' ? pending : ready
 
   return (
@@ -46,6 +51,7 @@ export default function Requests() {
           <ul>
             {list.map((l) => {
               const t = titlesById.get(l.titleId)
+              const block = l.status === 'solicitado' ? blocks.get(l.memberId) : ''
               const expired = l.status === 'separado' && (toDate(l.pickupBy)?.getTime() ?? Infinity) < Date.now()
               return (
                 <li key={l.id} className="flex flex-wrap items-center gap-4 border-b border-pearl-100 px-4 py-4 last:border-0">
@@ -63,13 +69,14 @@ export default function Requests() {
                     <div className="text-xs text-slate-500">
                       {l.status === 'solicitado' ? `Pedido em ${fmtDateTime(l.requestedAt)}` : `Separado por ${l.attendantName} · retirar até ${fmtDeadline(toDate(l.pickupBy))}`}
                     </div>
+                    {block && <div className="mt-1 text-xs font-semibold text-red-600">Bloqueado para empréstimo: {block}</div>}
                     {l.requestNote && <div className="mt-1 rounded-lg bg-gold-50 px-2 py-1 text-xs text-gold-700">“{l.requestNote}”</div>}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {l.status === 'solicitado' ? (
                       <>
                         <Button size="sm" variant="ghost" icon={<X className="size-4" />} onClick={() => setRefusing({ loan: l, kind: 'recusar' })}>Recusar</Button>
-                        <Button size="sm" icon={<Check className="size-4" />} onClick={() => setApproving(l)} disabled={!t?.available}>Aprovar e separar</Button>
+                        <Button size="sm" icon={<Check className="size-4" />} onClick={() => setApproving(l)} disabled={!t?.available || !!block}>Aprovar e separar</Button>
                       </>
                     ) : (
                       <>

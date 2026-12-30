@@ -9,7 +9,7 @@ import { useLibrary, useStaffData } from '../../lib/library'
 import { checkoutCopy, col, findCopyByCode, payFine, returnCopy, type ReturnResult } from '../../lib/db'
 import { db } from '../../lib/firebase'
 import { useNow } from '../../lib/hooks'
-import { displayTitle, fmtDate, fmtMoney, fmtPhone, isOverdue, loanFine, pendingFine, toDate } from '../../lib/format'
+import { borrowBlock, displayTitle, fmtDate, fmtMoney, fmtPhone, heldLoans, isOverdue, loanFine, pendingFine, toDate } from '../../lib/format'
 import type { Copy, Loan, Member } from '../../lib/types'
 import { ScanInput, type ScanInputHandle } from '../../components/Barcode'
 import { MemberPicker, Receipt, WhatsAppButton } from '../../components/staff'
@@ -66,8 +66,9 @@ function CheckoutPanel() {
     const withMe = mine.filter((l) => l.status === 'emprestado')
     const ready = mine.filter((l) => l.status === 'separado')
     const overdue = withMe.filter((l) => isOverdue(l))
-    const fines = [...mine, ...unpaidLoans.filter((l) => l.memberId === member.id)].reduce((s, l) => s + pendingFine(l), 0)
-    return { withMe, ready, overdue, fines, active: mine.filter((l) => l.status !== 'solicitado').length }
+    const all = [...mine, ...unpaidLoans.filter((l) => l.memberId === member.id)]
+    const fines = all.reduce((s, l) => s + pendingFine(l), 0)
+    return { withMe, ready, overdue, fines, block: borrowBlock(member.status, all), held: heldLoans(mine) }
   }, [member, openLoans, unpaidLoans])
 
   const pick = (m: Member) => {
@@ -156,7 +157,8 @@ function CheckoutPanel() {
     )
   }
 
-  const overLimit = status.active + cart.length > settings.maxActiveLoans
+  const extra = cart.filter((c) => !status.ready.some((l) => l.copyId === c.id)).length
+  const overLimit = status.held.length + extra > settings.maxActiveLoans
 
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
@@ -198,6 +200,12 @@ function CheckoutPanel() {
       </Card>
 
       <div className="space-y-4">
+        {status.block && (
+          <Alert tone="red" icon={<AlertTriangle className="size-4" />}>
+            <strong>Empréstimo bloqueado:</strong> {status.block}. Regularize antes de emprestar outro livro.{' '}
+            <Link to={`/admin/leitores/${member.id}`} className="font-semibold underline">Abrir ficha do leitor</Link>
+          </Alert>
+        )}
         {status.ready.length > 0 && (
           <Card className="border-violet-200 bg-violet-50/40 p-4">
             <div className="mb-2 flex items-center gap-2 font-semibold text-violet-800">
@@ -252,12 +260,12 @@ function CheckoutPanel() {
           {cart.length > 0 && (
             <div className="space-y-3 border-t border-pearl-200 bg-pearl-50 px-4 py-3">
               {overLimit && (
-                <Alert tone="gold" icon={<AlertTriangle className="size-4" />}>
-                  O limite é de {settings.maxActiveLoans} livros por leitor. Confirme apenas se a direção autorizou.
+                <Alert tone="red" icon={<AlertTriangle className="size-4" />}>
+                  O limite é de {settings.maxActiveLoans} livros por leitor, contando as reservas separadas, e este leitor já tem {status.held.length}. Tire livros da lista ou receba uma devolução.
                 </Alert>
               )}
               <div className="flex justify-end">
-                <Button size="lg" variant="gold" loading={busy} onClick={confirm} icon={<BookCheck className="size-5" />}>
+                <Button size="lg" variant="gold" loading={busy} disabled={!!status.block || overLimit} onClick={confirm} icon={<BookCheck className="size-5" />}>
                   Registrar empréstimo
                 </Button>
               </div>

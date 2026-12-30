@@ -22,7 +22,7 @@ import {
 import { auth, db } from './firebase'
 import { formatNewCode, normalizeCode } from './codes'
 import { pickupDeadline, returnDeadline } from './schedule'
-import { cleanName, fmtPhone, lateDays, normalize, round2, toDate } from './format'
+import { borrowBlock, cleanName, fmtPhone, lateDays, loanFine, loanPendency, normalize, round2, toDate } from './format'
 import { ROLE_LABEL } from './types'
 import { randomAvatar } from './avatars'
 import type { Acervo, Copy, CopyStatus, Loan, Member, Role, Settings, Shelf, Title } from './types'
@@ -517,6 +517,13 @@ export async function memberLoans(memberId: string): Promise<Loan[]> {
   return snap.docs.map((d) => withId<Loan>(d))
 }
 
+async function assertCanBorrow(memberId: string, memberName: string, settings: Settings, copyId?: string) {
+  const [member, all] = await Promise.all([getDoc(doc(col.members, memberId)), memberLoans(memberId)])
+  const loans = all.filter((l) => !(copyId && l.status === 'separado' && l.copyId === copyId))
+  const reason = borrowBlock((member.data() as Member | undefined)?.status, loans, settings.maxActiveLoans)
+  if (reason) throw new LibraryError(`Empréstimo bloqueado para ${memberName}: ${reason}.`)
+}
+
 function baseLoan(member: Member, title: { id: string; title: string }, settings: Settings) {
   return {
     memberId: member.id,
@@ -540,6 +547,8 @@ function baseLoan(member: Member, title: { id: string; title: string }, settings
 export async function requestLoan(member: Member, title: Title, settings: Settings, note: string) {
   if (member.status !== 'ativo') throw new LibraryError('Seu cadastro está bloqueado. Procure a biblioteca.')
   const loans = await memberLoans(member.id)
+  const pendency = loanPendency(loans)
+  if (pendency) throw new LibraryError(`Você tem ${pendency}. Regularize na biblioteca para pedir outro livro.`)
   const active = loans.filter((l) => ACTIVE.includes(l.status))
   if (active.some((l) => l.titleId === title.id)) {
     throw new LibraryError('Você já tem um pedido ou empréstimo deste livro em andamento.')
@@ -561,6 +570,7 @@ export async function approveRequest(loanId: string, settings: Settings, staff: 
   const loanSnap = await getDoc(loanRef)
   if (!loanSnap.exists()) throw new LibraryError('Pedido não encontrado.')
   const loan = withId<Loan>(loanSnap)
+  await assertCanBorrow(loan.memberId, loan.memberName, settings)
   let chosen = copyId
   if (!chosen) {
     const avail = await getDocs(
@@ -640,6 +650,7 @@ export type CheckoutResult = { ok: true; loan: Loan } | { ok: false; code: strin
  * Se o exemplar estiver reservado para esse mesmo leitor, converte a reserva em empréstimo.
  */
 export async function checkoutCopy(member: Member, copyId: string, settings: Settings, staff: StaffRef): Promise<Loan> {
+  await assertCanBorrow(member.id, member.name, settings, copyId)
   const copyRef = doc(col.copies, copyId)
   const loan = await runTransaction(db, async (tx) => {
     const c = await tx.get(copyRef)
@@ -750,11 +761,13 @@ async function countForRanking(loan: Loan) {
   }
 }
 
-export async function renewLoan(loan: Loan, settings: Settings, staff: StaffRef) {
+export async function renewLoan(loan: Loan, settings: Settings, staff: StaffRef, lateFine?: 'paga' | 'perdoada') {
   if (loan.status !== 'emprestado') throw new LibraryError('Só é possível renovar empréstimos em andamento.')
   if (loan.renewals >= settings.maxRenewals) {
     throw new LibraryError(`Limite de ${settings.maxRenewals} renovação(ões) atingido.`)
   }
+  const fine = loanFine(loan)
+  if (fine > 0 && !lateFine) throw new LibraryError('Livro em atraso: informe se a multa foi paga ou perdoada antes de renovar.')
   const base = new Date()
   const due = toDate(loan.dueDate)
   // Renova a partir de hoje ou do vencimento, o que for maior (não prejudica quem renova adiantado)
@@ -763,6 +776,7 @@ export async function renewLoan(loan: Loan, settings: Settings, staff: StaffRef)
     dueDate: Timestamp.fromDate(returnDeadline(from, settings.loanDays, settings.openingHours)),
     renewals: loan.renewals + 1,
     lastRenewedBy: staff.name,
+    ...(fine > 0 ? { renewalFine: { amount: fine, paid: lateFine === 'paga', byName: staff.name, at: now() } } : {}),
     updatedAt: now(),
   })
 }

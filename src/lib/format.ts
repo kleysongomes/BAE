@@ -1,5 +1,5 @@
 import { Timestamp } from 'firebase/firestore'
-import type { Loan } from './types'
+import type { Loan, MemberStatus } from './types'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -80,6 +80,32 @@ export function isOverdue(loan: Loan, now = new Date()): boolean {
 export function pendingFine(loan: Loan, now = new Date()): number {
   if (loan.finePaid) return 0
   return loanFine(loan, now)
+}
+
+export function loanPendency(loans: Loan[], now = new Date()): string {
+  const overdue = loans.filter((l) => isOverdue(l, now)).length
+  const fines = round2(loans.reduce((s, l) => s + pendingFine(l, now), 0))
+  return [
+    overdue > 0 && `${overdue} ${overdue === 1 ? 'livro' : 'livros'} em atraso`,
+    fines > 0 && `multa pendente de ${fmtMoney(fines)}`,
+  ].filter(Boolean).join(' e ')
+}
+
+export function heldLoans(loans: Loan[]): Loan[] {
+  return loans.filter((l) => l.status === 'emprestado' || l.status === 'separado')
+}
+
+export function borrowBlock(memberStatus: MemberStatus | undefined, loans: Loan[], maxLoans = Infinity, now = new Date()): string {
+  return [
+    memberStatus === 'bloqueado' && 'cadastro bloqueado',
+    loanPendency(loans, now),
+    heldLoans(loans).length >= maxLoans && `limite de ${maxLoans} livros atingido`,
+  ].filter(Boolean).join('; ')
+}
+
+export function renewalFineText(loan: Loan): string {
+  const r = loan.renewalFine
+  return r ? `multa de ${fmtMoney(r.amount)} ${r.paid ? 'paga' : 'perdoada'} na renovação` : ''
 }
 
 export const round2 = (v: number) => Math.round(v * 100) / 100

@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useStaffData } from '../../lib/library'
 import { useQuery } from '../../lib/hooks'
 import { col, deleteMemberAccount, linkMemberToAccount, payFine, staffSetPassword, updateMember } from '../../lib/db'
-import { displayTitle, fmtDate, fmtMoney, fmtPhone, isOverdue, loanFine, matches, normalize, normalizePhone, pendingFine, whatsappLink } from '../../lib/format'
+import { displayTitle, fmtDate, fmtMoney, fmtPhone, isOverdue, loanFine, matches, normalize, normalizePhone, pendingFine, renewalFineText, whatsappLink } from '../../lib/format'
 import { ROLE_LABEL, type Loan, type Member, type MemberStatus, type Role } from '../../lib/types'
 import { Alert, Avatar, Badge, Button, Card, CodeTag, Empty, Field, LoanStatusBadge, Modal, Spinner } from '../../components/ui'
 import { WhatsAppButton } from '../../components/staff'
@@ -167,7 +167,7 @@ function MemberView({ member, loans, loadingLoans }: { member: Member; loans: Lo
                           {l.copyCode && <CodeTag code={l.copyCode} legacy={l.acervo === 'antigo'} />}
                         </td>
                         <td>{fmtDate(l.checkoutAt)}</td>
-                        <td>{fmtDate(l.dueDate)}</td>
+                        <td>{fmtDate(l.dueDate)}{l.renewalFine && <div className="text-xs text-slate-500">{renewalFineText(l)}</div>}</td>
                         <td>{fmtDate(l.returnedAt)}</td>
                         <td><LoanStatusBadge status={l.status} overdue={isOverdue(l)} />{l.status === 'emprestado' && <div className="mt-1"><WhatsAppButton loan={l} /></div>}</td>
                         <td className="text-right whitespace-nowrap">
