@@ -82,6 +82,19 @@ export function pendingFine(loan: Loan, now = new Date()): number {
   return loanFine(loan, now)
 }
 
+/**
+ * Pendências que impedem um novo empréstimo: livro em atraso ou multa não paga.
+ * Devolve o texto para mostrar na tela ("1 livro em atraso e ..."), ou '' se estiver tudo certo.
+ */
+export function loanPendency(loans: Loan[], now = new Date()): string {
+  const overdue = loans.filter((l) => isOverdue(l, now)).length
+  const fines = round2(loans.reduce((s, l) => s + pendingFine(l, now), 0))
+  return [
+    overdue > 0 && `${overdue} ${overdue === 1 ? 'livro' : 'livros'} em atraso`,
+    fines > 0 && `multa pendente de ${fmtMoney(fines)}`,
+  ].filter(Boolean).join(' e ')
+}
+
 export const round2 = (v: number) => Math.round(v * 100) / 100
 
 /** Normaliza texto para busca: minúsculas, sem acentos, espaços simples. */

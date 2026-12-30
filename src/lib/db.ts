@@ -22,7 +22,7 @@ import {
 import { auth, db } from './firebase'
 import { formatNewCode, normalizeCode } from './codes'
 import { pickupDeadline, returnDeadline } from './schedule'
-import { cleanName, fmtPhone, lateDays, normalize, round2, toDate } from './format'
+import { cleanName, fmtPhone, lateDays, loanPendency, normalize, round2, toDate } from './format'
 import { ROLE_LABEL } from './types'
 import { randomAvatar } from './avatars'
 import type { Acervo, Copy, CopyStatus, Loan, Member, Role, Settings, Shelf, Title } from './types'
@@ -517,6 +517,12 @@ export async function memberLoans(memberId: string): Promise<Loan[]> {
   return snap.docs.map((d) => withId<Loan>(d))
 }
 
+/** Equipe: recusa novo empréstimo para quem tem livro em atraso ou multa não paga. */
+async function assertNoPendency(memberId: string, memberName: string) {
+  const pendency = loanPendency(await memberLoans(memberId))
+  if (pendency) throw new LibraryError(`${memberName} tem ${pendency}. Regularize antes de emprestar outro livro.`)
+}
+
 function baseLoan(member: Member, title: { id: string; title: string }, settings: Settings) {
   return {
     memberId: member.id,
@@ -540,6 +546,8 @@ function baseLoan(member: Member, title: { id: string; title: string }, settings
 export async function requestLoan(member: Member, title: Title, settings: Settings, note: string) {
   if (member.status !== 'ativo') throw new LibraryError('Seu cadastro está bloqueado. Procure a biblioteca.')
   const loans = await memberLoans(member.id)
+  const pendency = loanPendency(loans)
+  if (pendency) throw new LibraryError(`Você tem ${pendency}. Regularize na biblioteca para pedir outro livro.`)
   const active = loans.filter((l) => ACTIVE.includes(l.status))
   if (active.some((l) => l.titleId === title.id)) {
     throw new LibraryError('Você já tem um pedido ou empréstimo deste livro em andamento.')
@@ -561,6 +569,7 @@ export async function approveRequest(loanId: string, settings: Settings, staff: 
   const loanSnap = await getDoc(loanRef)
   if (!loanSnap.exists()) throw new LibraryError('Pedido não encontrado.')
   const loan = withId<Loan>(loanSnap)
+  await assertNoPendency(loan.memberId, loan.memberName)
   let chosen = copyId
   if (!chosen) {
     const avail = await getDocs(
@@ -640,6 +649,7 @@ export type CheckoutResult = { ok: true; loan: Loan } | { ok: false; code: strin
  * Se o exemplar estiver reservado para esse mesmo leitor, converte a reserva em empréstimo.
  */
 export async function checkoutCopy(member: Member, copyId: string, settings: Settings, staff: StaffRef): Promise<Loan> {
+  await assertNoPendency(member.id, member.name)
   const copyRef = doc(col.copies, copyId)
   const loan = await runTransaction(db, async (tx) => {
     const c = await tx.get(copyRef)

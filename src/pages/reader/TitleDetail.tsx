@@ -6,8 +6,8 @@ import { useAuth } from '../../auth/AuthContext'
 import { useLibrary } from '../../lib/library'
 import { useQuery } from '../../lib/hooks'
 import { col, requestLoan } from '../../lib/db'
-import { displayTitle } from '../../lib/format'
-import type { Copy } from '../../lib/types'
+import { displayTitle, loanPendency } from '../../lib/format'
+import type { Copy, Loan } from '../../lib/types'
 import { AcervoBadge, Alert, Badge, BookCover, Button, Card, CodeTag, CopyStatusBadge, Empty, Field, Modal, Spinner } from '../../components/ui'
 import { useToast } from '../../components/toast'
 import { OpeningHours } from '../../components/schedule'
@@ -17,6 +17,8 @@ export default function TitleDetail() {
   const { titlesById, shelvesById, categoryName, settings, loadingCatalog } = useLibrary()
   const { user, member, isStaff } = useAuth()
   const copies = useQuery<Copy>(query(col.copies, where('titleId', '==', id)), [id])
+  const loans = useQuery<Loan>(user ? query(col.loans, where('memberId', '==', user.uid)) : null, [user?.uid])
+  const pendency = loanPendency(loans.data)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -91,7 +93,7 @@ export default function TitleDetail() {
 
           <div className="mt-6 flex flex-wrap gap-2">
             {member ? (
-              <Button size="lg" variant="gold" icon={<BookPlus className="size-5" />} onClick={() => setOpen(true)} disabled={member.status !== 'ativo'}>
+              <Button size="lg" variant="gold" icon={<BookPlus className="size-5" />} onClick={() => setOpen(true)} disabled={member.status !== 'ativo' || !!pendency}>
                 {title.available > 0 ? 'Solicitar empréstimo' : 'Entrar na fila (solicitar)'}
               </Button>
             ) : user ? null : (
@@ -108,6 +110,15 @@ export default function TitleDetail() {
               </Link>
             )}
           </div>
+
+          {pendency && (
+            <div className="mt-4 max-w-2xl">
+              <Alert tone="red">
+                Você tem {pendency}. Regularize na biblioteca para pedir outro livro.{' '}
+                <Link to="/minha-conta" className="font-semibold underline">Ver meus livros</Link>
+              </Alert>
+            </div>
+          )}
 
           <Card className="mt-8 overflow-hidden">
             <div className="border-b border-pearl-200 px-4 py-3 font-semibold text-brand-800">Exemplares</div>

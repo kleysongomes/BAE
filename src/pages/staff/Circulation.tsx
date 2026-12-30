@@ -9,7 +9,7 @@ import { useLibrary, useStaffData } from '../../lib/library'
 import { checkoutCopy, col, findCopyByCode, payFine, returnCopy, type ReturnResult } from '../../lib/db'
 import { db } from '../../lib/firebase'
 import { useNow } from '../../lib/hooks'
-import { displayTitle, fmtDate, fmtMoney, fmtPhone, isOverdue, loanFine, pendingFine, toDate } from '../../lib/format'
+import { displayTitle, fmtDate, fmtMoney, fmtPhone, isOverdue, loanFine, loanPendency, pendingFine, toDate } from '../../lib/format'
 import type { Copy, Loan, Member } from '../../lib/types'
 import { ScanInput, type ScanInputHandle } from '../../components/Barcode'
 import { MemberPicker, Receipt, WhatsAppButton } from '../../components/staff'
@@ -66,8 +66,9 @@ function CheckoutPanel() {
     const withMe = mine.filter((l) => l.status === 'emprestado')
     const ready = mine.filter((l) => l.status === 'separado')
     const overdue = withMe.filter((l) => isOverdue(l))
-    const fines = [...mine, ...unpaidLoans.filter((l) => l.memberId === member.id)].reduce((s, l) => s + pendingFine(l), 0)
-    return { withMe, ready, overdue, fines, active: mine.filter((l) => l.status !== 'solicitado').length }
+    const all = [...mine, ...unpaidLoans.filter((l) => l.memberId === member.id)]
+    const fines = all.reduce((s, l) => s + pendingFine(l), 0)
+    return { withMe, ready, overdue, fines, pendency: loanPendency(all), active: mine.filter((l) => l.status !== 'solicitado').length }
   }, [member, openLoans, unpaidLoans])
 
   const pick = (m: Member) => {
@@ -198,6 +199,12 @@ function CheckoutPanel() {
       </Card>
 
       <div className="space-y-4">
+        {status.pendency && (
+          <Alert tone="red" icon={<AlertTriangle className="size-4" />}>
+            <strong>Empréstimo bloqueado:</strong> {status.pendency}. Receba a devolução e a multa antes de emprestar outro livro.{' '}
+            <Link to={`/admin/leitores/${member.id}`} className="font-semibold underline">Abrir ficha do leitor</Link>
+          </Alert>
+        )}
         {status.ready.length > 0 && (
           <Card className="border-violet-200 bg-violet-50/40 p-4">
             <div className="mb-2 flex items-center gap-2 font-semibold text-violet-800">
@@ -257,7 +264,7 @@ function CheckoutPanel() {
                 </Alert>
               )}
               <div className="flex justify-end">
-                <Button size="lg" variant="gold" loading={busy} onClick={confirm} icon={<BookCheck className="size-5" />}>
+                <Button size="lg" variant="gold" loading={busy} disabled={!!status.pendency} onClick={confirm} icon={<BookCheck className="size-5" />}>
                   Registrar empréstimo
                 </Button>
               </div>
