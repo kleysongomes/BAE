@@ -157,7 +157,6 @@ function CheckoutPanel() {
     )
   }
 
-  // Reserva deste leitor já está na contagem: só os outros livros da lista somam
   const extra = cart.filter((c) => !status.ready.some((l) => l.copyId === c.id)).length
   const overLimit = status.held.length + extra > settings.maxActiveLoans
 

@@ -188,7 +188,6 @@ export interface Loan {
   returnedAt?: Timestamp | null
   closedAt?: Timestamp | null
   renewals: number
-  /** Multa que havia ao renovar um livro atrasado: o bibliotecário decidiu receber ou perdoar. */
   renewalFine?: { amount: number; paid: boolean; byName: string; at: Timestamp }
   finePerDay: number
   fineAmount: number

@@ -517,10 +517,6 @@ export async function memberLoans(memberId: string): Promise<Loan[]> {
   return snap.docs.map((d) => withId<Loan>(d))
 }
 
-/**
- * Equipe: recusa novo empréstimo para leitor bloqueado, com pendências ou no limite de livros.
- * `copyId` é o exemplar que está sendo entregue: a reserva dele não conta duas vezes no limite.
- */
 async function assertCanBorrow(memberId: string, memberName: string, settings: Settings, copyId?: string) {
   const [member, all] = await Promise.all([getDoc(doc(col.members, memberId)), memberLoans(memberId)])
   const loans = all.filter((l) => !(copyId && l.status === 'separado' && l.copyId === copyId))
@@ -765,10 +761,6 @@ async function countForRanking(loan: Loan) {
   }
 }
 
-/**
- * Renova o empréstimo. Com atraso, o novo prazo zera a multa: por isso é preciso informar
- * o que o bibliotecário decidiu (`lateFine`), e o valor fica registrado no empréstimo.
- */
 export async function renewLoan(loan: Loan, settings: Settings, staff: StaffRef, lateFine?: 'paga' | 'perdoada') {
   if (loan.status !== 'emprestado') throw new LibraryError('Só é possível renovar empréstimos em andamento.')
   if (loan.renewals >= settings.maxRenewals) {

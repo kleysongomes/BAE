@@ -82,10 +82,6 @@ export function pendingFine(loan: Loan, now = new Date()): number {
   return loanFine(loan, now)
 }
 
-/**
- * Pendências que impedem um novo empréstimo: livro em atraso ou multa não paga.
- * Devolve o texto para mostrar na tela ("1 livro em atraso e ..."), ou '' se estiver tudo certo.
- */
 export function loanPendency(loans: Loan[], now = new Date()): string {
   const overdue = loans.filter((l) => isOverdue(l, now)).length
   const fines = round2(loans.reduce((s, l) => s + pendingFine(l, now), 0))
@@ -95,15 +91,10 @@ export function loanPendency(loans: Loan[], now = new Date()): string {
   ].filter(Boolean).join(' e ')
 }
 
-/** Livros que contam no limite do leitor: com ele ou separados para retirada. */
 export function heldLoans(loans: Loan[]): Loan[] {
   return loans.filter((l) => l.status === 'emprestado' || l.status === 'separado')
 }
 
-/**
- * Motivo pelo qual a equipe não pode emprestar ao leitor: cadastro bloqueado, pendências ou,
- * se `maxLoans` for informado, limite de livros atingido. Devolve '' se puder emprestar.
- */
 export function borrowBlock(memberStatus: MemberStatus | undefined, loans: Loan[], maxLoans = Infinity, now = new Date()): string {
   return [
     memberStatus === 'bloqueado' && 'cadastro bloqueado',
@@ -112,7 +103,6 @@ export function borrowBlock(memberStatus: MemberStatus | undefined, loans: Loan[
   ].filter(Boolean).join('; ')
 }
 
-/** "multa de R$ 2,50 paga na renovação", ou '' se o livro não foi renovado com atraso. */
 export function renewalFineText(loan: Loan): string {
   const r = loan.renewalFine
   return r ? `multa de ${fmtMoney(r.amount)} ${r.paid ? 'paga' : 'perdoada'} na renovação` : ''

@@ -187,7 +187,6 @@ export default function Loans() {
   )
 }
 
-/** Renovar um livro atrasado zera a multa: o bibliotecário combina com o leitor e decide. */
 function LateRenewModal({ loan, busy, onClose, onRenew }: {
   loan: Loan | null
   busy: boolean
